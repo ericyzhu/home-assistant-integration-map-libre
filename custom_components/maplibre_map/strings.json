@@ -1,0 +1,37 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Set map URL",
+        "description": "MapLibre style URL (style.json) or XYZ raster tile template (https://example.com/{z}/{x}/{y}.png). Stored in this config entry; the Lovelace card reads it from here instead of browser storage.",
+        "data": {
+          "map_url": "Map URL",
+          "gcj02": "GCJ-02 coordinate shift (for GCJ-02 basemaps)",
+          "invert_map": "Invert map in dark mode (light raster styles)"
+        }
+      }
+    },
+    "error": {
+      "invalid_url": "Invalid URL: enter an http(s) style.json URL or an XYZ template containing {z}/{x}/{y}."
+    },
+    "abort": {
+      "single_instance_allowed": "Already configured. Edit the map URL from the integration's Configure button."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Map URL settings",
+        "description": "Update the map URL and coordinate options. Changes apply to every browser using this Home Assistant.",
+        "data": {
+          "map_url": "Map URL",
+          "gcj02": "GCJ-02 coordinate shift (for GCJ-02 basemaps)",
+          "invert_map": "Invert map in dark mode (light raster styles)"
+        }
+      }
+    },
+    "error": {
+      "invalid_url": "Invalid URL: enter an http(s) style.json URL or an XYZ template containing {z}/{x}/{y}."
+    }
+  }
+}

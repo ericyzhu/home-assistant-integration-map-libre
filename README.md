@@ -30,8 +30,8 @@
 **Marketplace 自定义仓库**
 
 1. Marketplace → 右上角 ⋮ → 添加自定义仓库 → 填 `https://github.com/ericyzhu/home-assistant-integration-maplibre-map`；
-2. 安装集成「**MapLibre**」；
-3. 设置 → 设备与服务 → 添加集成 → 搜「**MapLibre**」→ 在配置流程里填写**地图 URL**（以及是否开启 GCJ-02 纠偏 / 深色反色）；
+2. 安装集成「**MapLibre Map**」；
+3. 设置 → 设备与服务 → 添加集成 → 搜「**MapLibre Map**」→ 在配置流程里填写**地图 URL**（以及是否开启 GCJ-02 纠偏 / 深色反色）；
 4. 刷新浏览器后，集成会自动把 `maplibre-map-card.js` 作为前端模块加载，在仪表盘添加卡片时选「MapLibre 地图卡片」即可，**不需要手动添加 Lovelace 资源**。
 
 > 如果你之前按旧版本把 `/local/maplibre-map-card.js` 加进过 Lovelace 资源，请删掉那条旧资源，避免重复加载旧卡片。
@@ -65,7 +65,7 @@
 3. 提交后配置写入该集成条目（`.storage/core.config_entries`），所有浏览器/设备共享；
 4. 卡片通过 `maplibre_map/get_config` WebSocket 命令读取配置并加载地图；配置变更时集成会广播 `maplibre_map_config_changed`，已打开的卡片自动重新读取。
 
-**修改地图 URL**：设置 → 设备与服务 → MapLibre→ 点「**配置**」，在选项流程里改动即可（也可点卡片设置抽屉里的「打开集成配置」按钮跳转）。如果样式加载失败，地图顶部会显示错误条，带「修改 URL」（打开集成页面）与「重试」按钮。
+**修改地图 URL**：设置 → 设备与服务 → MapLibre Map → 点「**配置**」，在选项流程里改动即可（也可点卡片设置抽屉里的「打开集成配置」按钮跳转）。如果样式加载失败，地图顶部会显示错误条，带「修改 URL」（打开集成页面）与「重试」按钮。
 
 > 卡片在未检测到集成时会显示提示面板，说明如何安装/添加集成，不再提供浏览器内输入框。
 
@@ -100,7 +100,7 @@ type: custom:maplibre-map-card
 show_all: true
 ```
 
-> 地图 URL、GCJ-02 纠偏、深色反色底图**不在卡片 YAML 里配置**，统一走「MapLibre」集成的配置流程。
+> 地图 URL、GCJ-02 纠偏、深色反色底图**不在卡片 YAML 里配置**，统一走「MapLibre Map」集成的配置流程。
 
 完整字段：
 
@@ -487,9 +487,9 @@ HA 里的实体坐标是 **WGS84**。高德 / 腾讯等国内底图使用 **GCJ-
 | 集成 | `custom_components/maplibre_map/`（config flow + options flow + WebSocket `maplibre_map/get_config`） |
 | 配置存储 | Home Assistant config entry（`.storage/core.config_entries`），不写浏览器 localStorage / 卡片 YAML |
 | 前端加载 | 集成通过 `frontend.add_extra_js_url` 自动加载 `maplibre_map_frontend/maplibre-map-card.js`，卡片构建产物放在 `custom_components/maplibre_map/frontend/` |
-| 市场元数据 | `hacs.json`：`name` / `render_readme` / `homeassistant`（类别 Integration） |
+| 市场元数据 | `hacs.json`：`name` / `render_readme` / `homeassistant` / `zip_release` / `filename`（类别 Integration） |
 | 最低 HA | 2025.1 |
-| 仓库元数据 | 描述 + topics（`hacs` / `home-assistant` / `lovelace` / `custom-card` / `integration`），CI 跑 HACS Action 与 ESLint |
+| 仓库元数据 | 描述 + topics（`hacs` / `home-assistant` / `lovelace` / `custom-card` / `integration`），CI 跑 HACS Action、Hassfest、ESLint 与源码校验 |
 | 编辑器 | `getConfigElement()` 返回 `maplibre-map-card-editor`；`getStubConfig()` 提供默认配置 |
 
 > 前端 JS 也可以手动作为 Lovelace 资源加载：`/maplibre_map_frontend/maplibre-map-card.js`（类型 JavaScript Module），但正常安装集成后会自动加载，无需手动添加。
@@ -521,7 +521,7 @@ hacs.json                      # 市场元数据（Integration 类别）
 .hacsignore                    # 市场下载时排除的文件
 eslint.config.mjs              # ESLint 平面配置
 images/                        # README 截图
-.github/workflows/             # HACS 校验 + ESLint
+.github/workflows/             # HACS / Hassfest / 源码校验 + Release
 ```
 
 ---
@@ -535,4 +535,6 @@ images/                        # README 截图
 
 ## License
 
-MIT
+Apache License 2.0，详见 `LICENSE`。
+
+本仓库 fork 自 [RockJesus/ha-map-cn](https://github.com/RockJesus/ha-map-cn)。

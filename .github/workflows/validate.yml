@@ -1,0 +1,86 @@
+name: Validate
+
+on:
+  push:
+  pull_request:
+  schedule:
+    - cron: "0 0 * * *"
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  hacs:
+    name: HACS validation
+    runs-on: ubuntu-latest
+    steps:
+      - name: HACS validation
+        uses: hacs/action@main
+        with:
+          category: integration
+
+  hassfest:
+    name: Hassfest
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: home-assistant/actions/hassfest@master
+
+  source:
+    name: Source checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+      - name: Run ESLint
+        run: npx eslint .
+      - name: Check Python and JSON
+        run: |
+          python3 -m compileall -q custom_components/maplibre_map
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+
+          for path in Path(".").rglob("*.json"):
+              if ".git" not in path.parts and "node_modules" not in path.parts:
+                  json.loads(path.read_text(encoding="utf-8"))
+          print("JSON OK")
+          PY
+      - name: Check built card
+        run: node --check custom_components/maplibre_map/frontend/maplibre-map-card.js
+      - name: Validate metadata and versions
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+
+          root = Path("custom_components/maplibre_map")
+          manifest = json.loads((root / "manifest.json").read_text(encoding="utf-8"))
+          assert manifest["domain"] == "maplibre_map"
+          assert manifest["name"] == "MapLibre Map"
+          assert "@ericyzhu" in manifest["codeowners"]
+          assert manifest["config_flow"]
+          hacs = json.loads(Path("hacs.json").read_text(encoding="utf-8"))
+          assert hacs["name"] == "MapLibre Map"
+          assert hacs["zip_release"] and hacs["filename"] == "maplibre_map.zip"
+          assert json.loads((root / "strings.json").read_text(encoding="utf-8")) == json.loads(
+              (root / "translations/en.json").read_text(encoding="utf-8")
+          )
+          version = manifest["version"]
+          const = (root / "const.py").read_text(encoding="utf-8")
+          assert f'VERSION = "{version}"' in const
+          package = json.loads(Path("package.json").read_text(encoding="utf-8"))
+          assert package["version"] == version
+          shared = Path("src/shared.js").read_text(encoding="utf-8")
+          assert f'const CARD_VERSION = "{version}"' in shared
+          main = Path("src/main.js").read_text(encoding="utf-8")
+          assert f"maplibre-map-card v{version}" in main
+          bundle = (root / "frontend/maplibre-map-card.js").read_text(encoding="utf-8")
+          assert f'var CARD_VERSION = "{version}"' in bundle
+          PY
