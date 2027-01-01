@@ -172,7 +172,7 @@ class MapLibreCard extends HTMLElement {
       aspect_ratio: "",          // 如 "16:9"，填了就忽略 height（官方 aspect_ratio 语义）
       entities: [],
       conditions: [],            // 条件显示：每条都满足才渲染，否则整卡隐藏（官方条件卡片语义）
-      geo_location_sources: [],
+      geo_location_sources: [],         // 字符串数组或对象数组：{source, label_mode, attribute, unit, focus, name, color}
       self_entity: "",           // 罗盘定位「我」的实体；留空自动取第一个有坐标的人/设备，兜底家
       title: "",
       theme_mode: "auto",        // auto（跟随 HA 主题）| light | dark
@@ -2188,6 +2188,16 @@ class MapLibreCard extends HTMLElement {
     card.classList.toggle("is-tiny", h < 330);
   }
 
+  /* geo_location_sources 支持字符串与对象两种写法：
+     ["nmap", {source: "nmap", label_mode: "attribute", attribute: "battery", unit: "%", focus: true}] */
+  _geoLocationSources() {
+    const list = this._config?.geo_location_sources;
+    if (!Array.isArray(list)) return [];
+    return list
+      .map((e) => (typeof e === "string" ? e : e && typeof e === "object" ? e.source : null))
+      .filter(Boolean);
+  }
+
   _collectEntities() {
     const hass = this._hass;
     if (!hass) return [];
@@ -2229,12 +2239,13 @@ class MapLibreCard extends HTMLElement {
         return d?.attributes?.latitude != null && (id.startsWith("person.") || id.startsWith("device_tracker.") || id.startsWith("geo_location."));
       });
     }
-    if (cfg.geo_location_sources?.length) {
+    const geoSources = this._geoLocationSources();
+    if (geoSources.length) {
       const skipHiddenGeo = cfg.respect_hidden !== false && this._hiddenIds;
       ids.push(...Object.keys(hass.states).filter((id) => {
         const d = hass.states[id];
         if (skipHiddenGeo && this._hiddenIds.has(id)) return false;
-        return id.startsWith("geo_location.") && cfg.geo_location_sources.includes(d.attributes?.source);
+        return id.startsWith("geo_location.") && geoSources.includes(d.attributes?.source);
       }));
     }
     const hidden = new Set(cfg.hidden_entities || []);
@@ -3946,7 +3957,12 @@ class MapLibreCard extends HTMLElement {
      也可用 {source: "xxx"} 匹配指定来源的 geo_location 实体（v1.1.5） */
   _entityConf(entityId) {
     const st = this._hass?.states?.[entityId];
-    return (this._config?.entities || []).find((e) =>
+    // entities 优先，其次 geo_location_sources 里的对象条目（{source, label_mode, attribute, unit, focus}）
+    const entries = [
+      ...(this._config?.entities || []),
+      ...(this._config?.geo_location_sources || []),
+    ];
+    return entries.find((e) =>
       typeof e !== "object" ? e === entityId
         : e.entity ? e.entity === entityId
         : e.source ? entityId.startsWith("geo_location.") && st?.attributes?.source === e.source
@@ -4149,12 +4165,23 @@ class MapLibreCard extends HTMLElement {
     }
     // URL 深链：链接里带 ?entity_id=… 时首次渲染后直接定位到该实体
     this._applyUrlSelection();
-    // entities 对象里的 focus: true：首次渲染后把视野聚焦到该实体（URL 深链优先，v1.1.5）
+    // entities / geo_location_sources 对象里的 focus: true：首次渲染后把视野聚焦到该实体（URL 深链优先，v1.1.5）
     if (!this._urlApplied && !this._focusApplied) {
-      const fe = (cfg.entities || []).find((e) => typeof e === "object" && e.focus && e.entity);
-      if (fe && this._hass.states[fe.entity]?.attributes?.latitude != null) {
-        this._focusApplied = true;
-        this.focusEntity(fe.entity);
+      const focusEntries = [...(cfg.entities || []), ...(cfg.geo_location_sources || [])];
+      const fe = focusEntries.find((e) => typeof e === "object" && e.focus && (e.entity || e.source));
+      if (fe) {
+        let target = fe.entity || "";
+        if (!target && fe.source) {
+          const hit = states.find((s) =>
+            s.entity_id.startsWith("geo_location.") && s.attributes?.source === fe.source &&
+            s.attributes?.latitude != null
+          );
+          target = hit?.entity_id || "";
+        }
+        if (target && this._hass.states[target]?.attributes?.latitude != null) {
+          this._focusApplied = true;
+          this.focusEntity(target);
+        }
       }
     }
     // 详情页开着时保证标记仍处于选中态：setMarkers 重建 DOM 时若找不到会把它清空

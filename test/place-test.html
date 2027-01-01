@@ -861,6 +861,64 @@ try {
   ok(ed._config.self_entity === undefined, "清空原点后删除配置键", JSON.stringify(ed._config));
   delete states["person.b"];
   delete states["device_tracker.z"];
+
+  // --- respect_hidden / conditions / geo_location_sources 对象形式 ---
+  states["geo_location.n1"] = { entity_id: "geo_location.n1", state: "1", attributes: { source: "nmap", latitude: 39.9, longitude: 116.4, friendly_name: "N1", battery_level: 77 } };
+  states["geo_location.n2h"] = { entity_id: "geo_location.n2h", state: "1", attributes: { source: "nmap", latitude: 39.95, longitude: 116.45, friendly_name: "N2H", battery_level: 12 } };
+  states["geo_location.o1"] = { entity_id: "geo_location.o1", state: "1", attributes: { source: "other", latitude: 39.88, longitude: 116.35, friendly_name: "O1" } };
+  const registryEntries = [
+    { entity_id: "geo_location.n2h", hidden_by: "user" },
+    { entity_id: "geo_location.n1", hidden_by: null },
+  ];
+  const hassR = { ...hass, connection: { sendMessagePromise: async (msg) => (msg.type === "config/entity_registry/list" ? registryEntries : {}) } };
+  const g = document.createElement("map-libre-card");
+  g.setConfig({
+    type: "custom:map-libre-card",
+    show_all: false, show_zones: false, fit_entities: false, show_cluster: false,
+    geo_location_sources: [
+      "other",
+      { source: "nmap", label_mode: "attribute", attribute: "battery_level", unit: "%", focus: true },
+    ],
+  });
+  document.getElementById("host").appendChild(g);
+  g.hass = hassR;
+  await tick(180);
+  const gIds = g._collectEntities().map((s) => s.entity_id);
+  ok(gIds.includes("geo_location.n1"), "geo_location_sources 对象条目纳入对应来源实体", JSON.stringify(gIds));
+  ok(gIds.includes("geo_location.o1"), "geo_location_sources 字符串条目纳入对应来源实体", JSON.stringify(gIds));
+  ok(!gIds.includes("geo_location.n2h"), "respect_hidden 跳过注册表里隐藏的 geo_location 实体");
+  ok(g._entityConf("geo_location.n1")?.label_mode === "attribute", "geo_location_sources 对象条目可匹配逐来源配置");
+  const glabel = g._markerLabel(states["geo_location.n1"], g._entityConf("geo_location.n1"), g._config, "N1");
+  ok(glabel === "77 %", "geo_location_sources 对象条目的 attribute/unit 生效", glabel);
+  ok(g._focusApplied === true, "geo_location_sources 对象条目的 focus 生效");
+  g.remove();
+
+  const gh = document.createElement("map-libre-card");
+  gh.setConfig({ type: "custom:map-libre-card", show_all: true, show_zones: false, fit_entities: false });
+  document.getElementById("host").appendChild(gh);
+  gh.hass = hassR;
+  await tick(150);
+  ok(!gh._collectEntities().some((s) => s.entity_id === "geo_location.n2h"), "respect_hidden 在 show_all 下跳过隐藏实体");
+  ok(gh._collectEntities().some((s) => s.entity_id === "geo_location.n1"), "respect_hidden 保留未隐藏实体");
+  gh.remove();
+
+  const gc = document.createElement("map-libre-card");
+  gc.setConfig({ type: "custom:map-libre-card", conditions: [{ entity: "person.a", state: "home" }] });
+  document.getElementById("host").appendChild(gc);
+  gc.hass = hass;
+  await tick(80);
+  ok(gc._meetsConditions() === true && gc.style.display === "", "conditions 满足时卡片显示");
+  gc.setConfig({ type: "custom:map-libre-card", conditions: [{ entity: "person.a", state: "not_home" }] });
+  await tick(60);
+  ok(gc._meetsConditions() === false && gc.style.display === "none", "conditions 不满足时整卡隐藏");
+  gc.setConfig({ type: "custom:map-libre-card", conditions: [{ entity: "person.a", attribute: "friendly_name", state: "小明" }, { entity: "person.a", state_not: "not_home" }] });
+  await tick(60);
+  ok(gc._meetsConditions() === true, "conditions 支持 attribute 与 state_not");
+  gc.setConfig({ type: "custom:map-libre-card", conditions: [{ entity: "person.none", state: "home" }] });
+  await tick(60);
+  ok(gc._meetsConditions() === false, "conditions 实体不存在视为不满足");
+  gc.remove();
+  delete states["geo_location.n1"]; delete states["geo_location.n2h"]; delete states["geo_location.o1"];
 } catch (e) {
   lines.push(`FAIL 运行异常 :: ${e && e.stack ? e.stack : e}`);
 }

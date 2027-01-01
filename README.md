@@ -1,54 +1,42 @@
-# 🗺️ ha-map-libre · MapLibre 地图卡片（MapLibre 集成）
+# Home Assistant MapLibre 社区集成
 
-> Home Assistant 自定义集成 + 地图卡片：**MapLibre** 渲染，地图源不再内置——地图 URL 通过 Home Assistant 的**配置流程（config entry）**设置，卡片从集成读取，不再写入浏览器本地存储。交互与视觉对齐官方 `hui-map-card`。
+> 本仓库 fork 自 [RockJesus/ha-map-cn](https://github.com/RockJesus/ha-map-cn)。
 
-[![HACS Default](https://img.shields.io/badge/HACS-Default-41BDF5.svg)](https://hacs.xyz)
-[![latest](https://img.shields.io/github/v/release/RockJesus/ha-map-cn?display_name=tag)](https://github.com/RockJesus/ha-map-cn/releases/latest)
-[![HACS Action](https://github.com/RockJesus/ha-map-cn/actions/workflows/hacs.yaml/badge.svg)](https://github.com/RockJesus/ha-map-cn/actions/workflows/hacs.yaml)
-[![Lint](https://github.com/RockJesus/ha-map-cn/actions/workflows/lint.yml/badge.svg)](https://github.com/RockJesus/ha-map-cn/actions/workflows/lint.yml)
-[![license](https://img.shields.io/github/license/RockJesus/ha-map-cn)](LICENSE)
+本仓库是一个 Home Assistant 自定义集成（`custom_components/map_libre`），内置一张基于 **MapLibre GL JS** 的地图卡片（`custom:map-libre-card`）。
 
-**一键安装**（市场 → 浏览并搜索「China Map Card」）：
+## 特性
 
-[![Open in 市场](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=RockJesus&repo=ha-map-libre&category=dashboard)
+- **地图源完全可配置**：卡片不内置任何底图；地图源 URL 通过 Home Assistant 的**配置流程**设置（MapLibre `style.json` 地址、内联样式 JSON 或 `{z}/{x}/{y}` 栅格瓦片模板），保存在集成 config entry 中，所有浏览器和设备共享；需要修改时到集成的「配置」里改，不写入浏览器 localStorage 或卡片 YAML。
+- **集成自带前端**：卡片 JS 随集成一起打包（已内置 MapLibre GL JS），集成注册静态路径并自动加载前端模块，无需手动添加 Lovelace 资源；卡片通过 WebSocket 从集成读取地图配置，配置变更后自动生效。
+- **移动端打磨**：底部抽屉（对齐官方 `ha-snap-bottom-sheet`）、双指平滑捏合、长按才允许拖家位置/半径。
+- **交互对齐官方 `hui-map-card`**：点标记 = 聚焦飞行，再点 = 详情；人员 / 设备 / 区域三 Tab 概览、最近活动时间线、GPS 精度圈、标记聚合与状态行；卡片在大屏上可自动铺满或全屏显示。
+- **找车罗盘**：点开人 / 设备详情，罗盘显示直线距离与所在区域，箭头实时指向目标；支持跟随手机指南针朝向、北向朝上两种模式（`self_entity` 可指定罗盘「我」的实体）。
+- **家的位置直接编辑**：地图上长按拖动家图标 / 半径手柄，松手自动写回 HA「我的家」的位置与半径。
+- **卡片内地点管理**：工具栏「添加地点」→ 轻点地图选点或粘贴 `lat,lng`（橙色预览针可对照，长按可拖动微调）→ 填名称/图标/半径 → 直接建成 HA 区域（`zone.*`），建完可接着加下一个，表单实时显示距家距离与方位；也支持把「我的家」挪到所选位置。区域详情里可改名/改图标/改半径（`zone/update`）或删除 `zone.*`（`zone.home` 不提供）。
+- **取点吸附**：点地图或拖预览针时，指针附近有人 / 设备就落到它的坐标上，针变绿并换成「已吸附」图标、半径圈转实线、被吸附对象外面多一圈聚光环；吸附开关与半径（像素）可在「地图设置 → 取点」里调，`snap_place: false` 可关，`snap_px` 调吸附半径。
+- **地址查坐标 / 长按反查**：取点表单填地址停手 400ms 自动查（高德 Web 服务地理编码，一次多条候选可点选，每条带距家距离与方位）；取点模式下长按地图 0.6 秒就地落针并逆地理编码写入名称与地址行。地址解析需要高德「Web 服务」Key（可留空，仍可手填经纬度）。
+- **轨迹线**：自动订阅 `history/stream`，悬停显示时间。
+- **坐标系可选纠偏**：底图为 GCJ-02 坐标系（高德 / 腾讯等国内瓦片）时，在集成配置里打开坐标纠偏，标记 / 轨迹 / 圈层自动做 WGS84 ↔ GCJ-02 转换。
+- **深色主题**：跟随 Home Assistant 主题；浅色栅格底图可在集成配置里打开深色模式反色。
 
----
-
-## ✨ 特性
-
-- 🗺️ **MapLibre 底图 + 集成配置地图 URL**：已移除全部内置地图源；地图 URL（MapLibre `style.json` 地址、内联 style JSON 或 XYZ 瓦片模板 `.../{z}/{x}/{y}.png`）在 HA 的**集成配置流程**里填写，保存在 config entry 中，所有浏览器/设备共用
-- 🧭 **坐标系可选纠偏**：底图是 GCJ-02（高德 / 腾讯等国内瓦片）时在集成配置流程里打开「坐标系纠偏」，标记 / 轨迹 / 圈层自动 WGS84 → GCJ-02
-- 📱 **移动端打磨**：底部抽屉（对齐官方 `ha-snap-bottom-sheet`）、双指平滑捏合、长按才允许拖家位置/半径
-- 🧭 **交互对齐官方**：点标记 = 聚焦飞行，再点 = 详情；人 / 设备 / 区域三 Tab 概览、最近活动时间线、GPS 精度圈
-- 🧭 **找车罗盘**：点开人 / 设备详情，罗盘显示直线距离与所在区域，箭头实时指向目标；支持跟随手机指南针朝向、北向朝上两种模式（`self_entity` 可指定罗盘「我」的实体）
-- 📍 **家的位置直接编辑**：地图上长按拖动家图标/半径手柄，松手自动写回 HA「我的家」的位置与半径
-- ➕ **卡片内添加地点**：工具栏「添加地点」→ 轻点地图选点，或直接粘贴 `lat,lng`（橙色预览针可对照，长按可拖动微调）→ 填名称/图标/半径 → 直接建成 HA 区域（`zone.*`），建完可接着加下一个；表单实时显示距家距离与方位；也支持把「我的家」挪到所选位置
-- 📍 **地址查坐标**：取点表单填地址就够——停手 400ms 自动查（也能回车/点按钮），用高德 Web 服务地理编码落到地图上；一次查出多条（同名路、多个门牌）会列成候选让你点选，每条带「距家 x km · 方位」
-- 👆 **长按地图反查地址**：取点模式下长按地图 0.6 秒，就地落针并调逆地理编码，把「附近 POI / 完整地址」写进名称与地址行（名字自己填过就不覆盖）；同一位置 5 分钟内走缓存不重复打接口；同样需要高德「Web 服务」Key
-- ⚙️ **设置面板可调**：吸附开关与吸附半径（像素）都在卡片「地图设置 → 取点」里，还有「预览吸附范围」按钮——点一下就在每个人/设备周围画出吸附圈，6 秒后自动隐藏
-- 🧲 **取点吸附**：点地图或拖预览针时，指针附近有人/设备就落到它的坐标上，针变绿并换成「已吸附」图标、半径圈转实线、被吸附对象外面多一圈聚光环，表单提示「已吸附到「某某」」（`snap_place: false` 可关，`snap_px` 调吸附半径）
-- ✏️ **卡片内编辑地点**：区域详情里的铅笔图标改名/改图标/改半径（`zone/update`）
-- 🗑 **卡片内删除地点**：区域详情里的垃圾桶图标，确认后删除该 `zone.*`，删前提示区域内是否还有对象（`zone.home` 不提供）
-- 🛰️ **轨迹线**：自动订阅 `history/stream`，悬停显示时间
-- 🎨 **暗色主题**：跟随 HA；浅色栅格底图可打开 `invert_map` 用反色滤镜近似暗色
-- 📦 **集成自带前端**：MapLibre GL JS 随卡片打包进 `map-libre-card.js`，集成自动注册静态路径与模块 URL，不需要手动加 Lovelace 资源
-
-## 📸 截图
+## 截图
 
 ![桌面布局](images/layout-desktop.jpg)
 
-## 🚀 安装
+## 安装
 
-**HACS 自定义仓库（推荐）**
+[![Open your Home Assistant instance and open a repository in the Marketplace.](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=ericyzhu&repository=home-assistant-integration-map-libre)
 
-1. HACS → 右上角 ⋮ → 添加自定义仓库 → 填 `https://github.com/ericyzhu/home-assistant-integration-map-libre`，类别选 **Integration**；
-2. 下载集成「**MapLibre**」并**重启 Home Assistant**；
+**Marketplace 自定义仓库**
+
+1. Marketplace → 右上角 ⋮ → 添加自定义仓库 → 填 `https://github.com/ericyzhu/home-assistant-integration-map-libre`；
+2. 安装集成「**MapLibre**」；
 3. 设置 → 设备与服务 → 添加集成 → 搜「**MapLibre**」→ 在配置流程里填写**地图 URL**（以及是否开启 GCJ-02 纠偏 / 深色反色）；
 4. 刷新浏览器后，集成会自动把 `map-libre-card.js` 作为前端模块加载，在仪表盘添加卡片时选「MapLibre 地图卡片」即可，**不需要手动添加 Lovelace 资源**。
 
 > 如果你之前按旧版本把 `/local/map-libre-card.js` 加进过 Lovelace 资源，请删掉那条旧资源，避免重复加载旧卡片。
 
-## 🧭 为什么需要它 / 地图 URL 从哪来
+## 为什么需要它 / 地图 URL 从哪来
 
 官方 `type: map` 的瓦片请求由 HA 服务器发起，底图样式也固定。本卡片内置 **MapLibre GL JS**，底图完全由**浏览器直连**你提供的地图 URL：
 
@@ -66,7 +54,7 @@
 1. **MapLibre 样式地址**：`https://example.com/style.json`（矢量或栅格样式均可，返回标准 MapLibre Style JSON）；也可以直接粘贴一段以 `{` 开头的 style JSON。
 2. **XYZ 栅格瓦片模板**：`https://example.com/{z}/{x}/{y}.png`（必须同时含 `{z}` `{x}` `{y}`），卡片会自动包成一层 raster 样式。
 
-## 🧙 安装后的地图 URL 设置流程（HA 配置流程 / config entry）
+## 安装后的地图 URL 设置流程（HA 配置流程 / config entry）
 
 卡片**不再内置任何地图源**，也**不再把地图 URL 存进浏览器 localStorage 或卡片 YAML**。地图 URL 保存在 Home Assistant 的**集成配置项（config entry）**里：
 
@@ -134,7 +122,7 @@ show_all: false              # true = 自动列出所有 person./device_tracker.
 show_zones: false            # true = 显示 zone.* 区域图标
 show_status: true            # 标记下方状态行（在家 / 离线 / 速度 / 电量），默认开
 show_accuracy: true          # 显示 gps_accuracy 精度圈（官方行为），默认开
-geo_location_sources: []     # 按 source 过滤 geo_location 实体
+geo_location_sources: []     # 按 source 过滤 geo_location 实体；支持字符串或对象（{source, label_mode, attribute, unit, focus, name, color}）
 self_entity: ""              # 罗盘定位「我」的实体；留空自动取第一个有坐标的人/设备，兜底家
 
 layout: auto                 # auto(默认) | full | compact
@@ -164,7 +152,7 @@ respect_hidden: true         # 跳过实体注册表里隐藏的实体（hidden_
 
 > 完整字段以 `setConfig` 默认值为准（[源码](src/card.js)）；抽屉与可视化编辑器改过的选项会存在浏览器本地，优先于 YAML，`persist: false` 可关闭这一行为（地图 URL 不在此列，始终来自集成 config entry）。
 
-### 条件显示（conditions，v1.1.4）
+### 条件显示（conditions）
 
 和官方条件卡片同一语义：`conditions` 里每一条都满足才渲染这张卡，否则整张卡隐藏：
 
@@ -181,7 +169,7 @@ conditions:
 
 支持 `state` / `state_not` / `attribute` 三种字段；实体不存在视为不满足；`conditions` 缺省或为空数组时永远显示。只写 YAML，图形编辑器暂不提供这一项。
 
-### geo_location 来源与逐实体写法（v1.1.5）
+### geo_location 来源与逐实体写法
 
 `entities` 对象条目新增三个字段：
 
@@ -198,6 +186,18 @@ entities:
 ```
 
 `source` 写法等价于全局 `geo_location_sources`，但可以只给这一路来源设置 `label_mode` / `name` / `color`。编辑器列表里 source 条目显示为「geo_location 来源：xxx」，可单独移除。
+
+全局 `geo_location_sources` 同样支持字符串或对象两种写法：
+
+```yaml
+geo_location_sources:
+  - nmap                         # 只填 source 字符串
+  - source: gpslogger            # 对象形式：纳入该来源全部 geo_location 实体
+    label_mode: attribute        # name | state | attribute | none
+    attribute: battery_level
+    unit: "%"
+    focus: true                  # 首帧聚焦到该来源第一个有坐标的实体（URL 深链优先）
+```
 
 ### 地图 URL 与坐标系
 
@@ -327,7 +327,7 @@ entities:
 | masonry（列布局） | 按 `height`（默认 360px）给固定高度，底部抽屉默认收起 |
 | sections + `fill: true` | 地图脱离文档流铺满视口——**在 sections 视图里也能全屏**，不必改成面板视图 |
 | 任意（`layout: full`） | 强制按全屏布局渲染 |
-| 任意（点左下/左上 ⛶ 按钮） | 立刻全屏，再点或按 `Esc` 退出——**不改 YAML 也能全屏** |
+| 任意（点左下/左上的全屏按钮） | 立刻全屏，再点或按 `Esc` 退出——**不改 YAML 也能全屏** |
 
 | 手机（底部抽屉） | 桌面（左侧浮层） |
 |---|---|
@@ -360,7 +360,7 @@ type: custom:map-libre-card
 fill: true        # 写法一：YAML 强制铺满（最稳）
 ```
 
-- 写法二：点卡片上的 ⛶ 全屏按钮，`Esc` 或再点一次退出（无需改 YAML）
+- 写法二：点卡片上的全屏按钮，`Esc` 或再点一次退出（无需改 YAML）
 - 写法三：可视化编辑器里「显示模式」选「总是铺满全屏」
 
 ### 概览面板（对齐官方 hui-map-overview）
@@ -415,7 +415,7 @@ fill: true        # 写法一：YAML 强制铺满（最稳）
 
 ## 卡片内设置抽屉
 
-点卡片左上角 ⚙ 打开右侧抽屉，不用进编辑模式就能改：轨迹时长、显示区域、**标记聚合**、**显示名称** 等；地图 URL 一栏只读显示当前集成配置的 URL，旁边有「打开集成配置（修改地图 URL）」按钮跳转到集成页面。
+点卡片左上角的齿轮按钮打开右侧抽屉，不用进编辑模式就能改：轨迹时长、显示区域、**标记聚合**、**显示名称** 等；地图 URL 一栏只读显示当前集成配置的 URL，旁边有「打开集成配置（修改地图 URL）」按钮跳转到集成页面。
 
 改动即时生效，并**自动保存在浏览器本地**（`localStorage`）——刷新页面、切到别的视图再回来都还在。
 
@@ -428,7 +428,7 @@ fill: true        # 写法一：YAML 强制铺满（最稳）
 | 家的位置 | 抽屉里点「定位到我的位置」用浏览器定位（需授权），或填经纬度、直接拖地图上的家图标 |
 | 关闭持久化 | 卡片配置里加 `persist: false`，抽屉改动就只在本次浏览有效 |
 
-> 为什么不用 HA 自己的保存？卡片点击 ⚙ 属于浏览态操作，直接写仪表盘配置要触发 `config-changed` 并由编辑模式接管，普通视图下点了会把整张仪表盘切进编辑态。用 `localStorage` 既能"记住我的选择"，又不会动到 `/config/.storage`。
+> 为什么不用 HA 自己的保存？卡片点击 属于浏览态操作，直接写仪表盘配置要触发 `config-changed` 并由编辑模式接管，普通视图下点了会把整张仪表盘切进编辑态。用 `localStorage` 既能"记住我的选择"，又不会动到 `/config/.storage`。
 
 ## 关于坐标偏移（重要）
 
@@ -526,33 +526,12 @@ images/                        # README 截图
 
 ---
 
-## 版本号规则
-
-版本号固定 `vX.Y.Z` 三段，**逐位进位**：每一位只允许 `0–9`，满十进一，永远不出现 `v0.9.10`、`v1.10.0` 这种两位数段。
-
-| 当前 | 下一版 |
-|---|---|
-| v0.9.8 | v0.9.9 |
-| v0.9.9 | **v1.0.0** |
-| v1.0.9 | v1.1.0 |
-| v1.9.9 | v2.0.0 |
-
-一次发布 = 三处同步：`src/shared.js` 的 `CARD_VERSION` / `src/main.js` 的 `console.info` 版本串 / `custom_components/map_libre/const.py` 与 `manifest.json` 的版本串，本 README 的版本历史新增一条（如有），同名 git tag + GitHub Release。
-
----
-
 ## 已知限制
 
 1. **产物较大**：MapLibre GL JS 随卡片打包，`custom_components/map_libre/frontend/map-libre-card.js` 约 1.8 MB（单文件、自包含，无 CDN 依赖）。
 2. **聚合为屏幕像素贪心算法**：不做层级金字塔，缩放到不同级别时每次重算；实体过千会有明显卡顿（DOM 标记方案的天花板）。
 3. **底图依赖你的地图 URL**：卡片不提供任何默认地图；样式 / 瓦片的可用性、CORS、配额由对应服务决定。
 4. **深色反色是 CSS 滤镜**：集成里的「深色模式反色底图」对浅色栅格底图近似暗色，矢量样式建议直接用自带的暗色 style 或在样式里配色。
-
-### 后续可做（未排期）
-
-- 尊重实体注册表的 `hidden` 标志（官方 `_getAllEntities` 会跳过用户在 UI 里隐藏的实体），需额外拉一次 `config/entity_registry/list`
-- `conditions` 条件显示（官方 `_meetsConditions`）
-- `geo_location_sources` 的对象形式（`source` / `label_mode` / `attribute` / `unit` / `focus`）
 
 ## License
 
