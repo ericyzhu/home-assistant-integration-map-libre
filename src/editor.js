@@ -1,4 +1,4 @@
-/* ---- MapLibreCardEditor：可视化编辑器 ---- */
+/* ---- MaplibreMapCardEditor：可视化编辑器 ---- */
 
 /* ==================================================================
  * 可视化编辑器
@@ -14,7 +14,7 @@ const ENTITY_FILTER = [
   { key: "", label: "全部带坐标实体" },
 ];
 
-class MapLibreCardEditor extends HTMLElement {
+class MaplibreMapCardEditor extends HTMLElement {
   constructor() {
     super();
     this.attachShadow({ mode: "open" });
@@ -436,4 +436,4 @@ class MapLibreCardEditor extends HTMLElement {
 }
 
 
-export { MapLibreCardEditor };
+export { MaplibreMapCardEditor };

@@ -4,19 +4,19 @@ from __future__ import annotations
 import json
 import re
 
-DOMAIN = "map_libre"
+DOMAIN = "maplibre_map"
 NAME = "MapLibre"
-VERSION = "1.1.2"
+VERSION = "1.2.0"
 
 CONF_MAP_URL = "map_url"
 CONF_GCJ02 = "gcj02"
 CONF_INVERT_MAP = "invert_map"
 
 # 卡片 JS 的静态服务路径（由集成注册，自动 inject 到前端）
-FRONTEND_URL = "/map_libre_frontend"
-FRONTEND_JS = "map-libre-card.js"
+FRONTEND_URL = "/maplibre_map_frontend"
+FRONTEND_JS = "maplibre-map-card.js"
 
-EVENT_CONFIG_CHANGED = "map_libre_config_changed"
+EVENT_CONFIG_CHANGED = "maplibre_map_config_changed"
 
 _TILE_PLACEHOLDERS = re.compile(r"\{z\}", re.IGNORECASE)
 

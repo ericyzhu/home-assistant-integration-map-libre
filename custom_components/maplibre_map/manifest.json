@@ -1,5 +1,5 @@
 {
-  "domain": "map_libre",
+  "domain": "maplibre_map",
   "name": "MapLibre",
   "codeowners": [
     "@RockJesus",
@@ -15,5 +15,5 @@
   "integration_type": "service",
   "iot_class": "local_push",
   "requirements": [],
-  "version": "1.1.2"
+  "version": "1.2.0"
 }

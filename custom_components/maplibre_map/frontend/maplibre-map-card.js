@@ -24074,8 +24074,8 @@ var GCJ = /* @__PURE__ */ (() => {
     }
   };
 })();
-var LS_PREFIX = "map-libre-card:";
-var CARD_VERSION = "1.1.2";
+var LS_PREFIX = "maplibre-map-card:";
+var CARD_VERSION = "1.2.0";
 var ZONE_DEFAULT_ON_VERSION = "2.0.2";
 var OFFLINE_STATES = /* @__PURE__ */ new Set(["unavailable", "unknown"]);
 var RUNTIME_KEYS = [
@@ -25376,7 +25376,7 @@ var DRAFT_COLOR = "#ff9800";
 var SNAP_COLOR = "#00a86b";
 var SNAP_HL_ID = "__pick_snap_hl__";
 var SNAP_PREV_ID = "__snap_preview__";
-var MapLibreCard = class _MapLibreCard extends HTMLElement {
+var MaplibreMapCard = class _MaplibreMapCard extends HTMLElement {
   static getStubConfig() {
     return { show_all: true, show_zones: true, show_zone_radius: true };
   }
@@ -25476,7 +25476,7 @@ var MapLibreCard = class _MapLibreCard extends HTMLElement {
     return c;
   }
   setConfig(config) {
-    if (!config || typeof config !== "object") throw new Error("map-libre-card: 配置无效");
+    if (!config || typeof config !== "object") throw new Error("maplibre-map-card: 配置无效");
     this._rawConfig = config;
     this._heightExplicit = config.height !== void 0 && config.height !== null && config.height !== "";
     this._config = {
@@ -25901,7 +25901,7 @@ var MapLibreCard = class _MapLibreCard extends HTMLElement {
     if (this._cfgUnsub || this._cfgSubPromise || !conn?.subscribeEvents) return;
     this._cfgSubPromise = Promise.resolve().then(() => conn.subscribeEvents(() => {
       this._loadMapConfig();
-    }, "map_libre_config_changed")).then((unsub) => {
+    }, "maplibre_map_config_changed")).then((unsub) => {
       this._cfgUnsub = typeof unsub === "function" ? unsub : null;
     }).catch(() => {
     }).finally(() => {
@@ -25916,7 +25916,7 @@ var MapLibreCard = class _MapLibreCard extends HTMLElement {
     let next = null;
     let err = "";
     try {
-      const res = await hass.callWS({ type: "map_libre/get_config" });
+      const res = await hass.callWS({ type: "maplibre_map/get_config" });
       if (res && typeof res === "object" && res.map_url) next = res;
       else err = "not_configured";
     } catch {
@@ -27782,7 +27782,7 @@ var MapLibreCard = class _MapLibreCard extends HTMLElement {
       if (list.length > 1 && !opts.auto) this._toast(`查到 ${list.length} 个结果，点下面任意一条定位`, 3e3);
       return true;
     } catch (err) {
-      console.warn("[ha-map-libre] geocode failed:", err);
+      console.warn("[ha-maplibre-map] geocode failed:", err);
       this._setPlaceErr(`地址查询失败：${err?.message || err}`);
       return false;
     } finally {
@@ -27916,7 +27916,7 @@ var MapLibreCard = class _MapLibreCard extends HTMLElement {
       Promise.resolve().then(() => this._update());
       return rec.addr || rec.poi;
     } catch (err) {
-      console.warn("[ha-map-libre] regeo failed:", err);
+      console.warn("[ha-maplibre-map] regeo failed:", err);
       this._setPlaceErr(`反查地址失败：${err?.message || err}`);
       return "";
     }
@@ -28306,7 +28306,7 @@ var MapLibreCard = class _MapLibreCard extends HTMLElement {
         this._renderEntityPicker();
       });
     } catch (err) {
-      console.warn("[map-libre-card] zone/create failed:", err);
+      console.warn("[maplibre-map-card] zone/create failed:", err);
       this._setPlaceErr(`创建失败：${err?.message || err}`);
     } finally {
       if (okBtn) {
@@ -28547,7 +28547,7 @@ var MapLibreCard = class _MapLibreCard extends HTMLElement {
       Promise.resolve().then(() => this._update());
       return true;
     } catch (err) {
-      console.warn("[map-libre-card] config/core/update failed:", err);
+      console.warn("[maplibre-map-card] config/core/update failed:", err);
       this._setGeoHint(`${done}（同步到 HA 失败：${err?.message || err}）`);
       Promise.resolve().then(() => this._update());
       return false;
@@ -28801,7 +28801,7 @@ var MapLibreCard = class _MapLibreCard extends HTMLElement {
     } else {
       url = `https://uri.amap.com/marker?position=${lng},${lat}&name=${encodeURIComponent(
         st.attributes?.friendly_name || this._detailEntity
-      )}&coordinate=wgs84&callnative=1&src=ha-map-libre`;
+      )}&coordinate=wgs84&callnative=1&src=ha-maplibre-map`;
     }
     window.open(url, "_blank", "noreferrer");
   }
@@ -29055,7 +29055,7 @@ var MapLibreCard = class _MapLibreCard extends HTMLElement {
         this._renderList();
       });
     } catch (e2) {
-      console.warn("[ha-map-libre] zone/update failed:", e2);
+      console.warn("[ha-maplibre-map] zone/update failed:", e2);
       fail(`保存失败：${e2?.message || e2}`);
     } finally {
       if (yes) {
@@ -29088,7 +29088,7 @@ var MapLibreCard = class _MapLibreCard extends HTMLElement {
         this._renderEntityPicker();
       });
     } catch (err) {
-      console.warn("[ha-map-libre] zone/delete failed:", err);
+      console.warn("[ha-maplibre-map] zone/delete failed:", err);
       this._toast(`删除失败：${err?.message || err}`, 3600);
     } finally {
       if (yes) {
@@ -29162,7 +29162,7 @@ var MapLibreCard = class _MapLibreCard extends HTMLElement {
       }
       out.reverse();
     }
-    return out.slice(0, _MapLibreCard.ACTIVITY_MAX);
+    return out.slice(0, _MaplibreMapCard.ACTIVITY_MAX);
   }
   _renderActivity() {
     const bodyEl = this.shadowRoot.querySelector("[data-activity]");
@@ -29777,7 +29777,7 @@ var MapLibreCard = class _MapLibreCard extends HTMLElement {
     };
   }
   static async getConfigElement() {
-    return document.createElement("map-libre-card-editor");
+    return document.createElement("maplibre-map-card-editor");
   }
 };
 
@@ -29789,7 +29789,7 @@ var ENTITY_FILTER = [
   { key: "geo_location.", label: "地理定位 geo_location" },
   { key: "", label: "全部带坐标实体" }
 ];
-var MapLibreCardEditor = class extends HTMLElement {
+var MaplibreMapCardEditor = class extends HTMLElement {
   constructor() {
     super();
     this.attachShadow({ mode: "open" });
@@ -30179,20 +30179,20 @@ var MapLibreCardEditor = class extends HTMLElement {
 };
 
 // src/main.js
-if (!customElements.get("map-libre-card")) {
-  customElements.define("map-libre-card", MapLibreCard);
+if (!customElements.get("maplibre-map-card")) {
+  customElements.define("maplibre-map-card", MaplibreMapCard);
 }
-if (!customElements.get("map-libre-card-editor")) {
-  customElements.define("map-libre-card-editor", MapLibreCardEditor);
+if (!customElements.get("maplibre-map-card-editor")) {
+  customElements.define("maplibre-map-card-editor", MaplibreMapCardEditor);
 }
 window.customCards = window.customCards || [];
-if (!window.customCards.some((entry) => entry && entry.type === "map-libre-card")) {
+if (!window.customCards.some((entry) => entry && entry.type === "maplibre-map-card")) {
   window.customCards.push({
-    type: "map-libre-card",
+    type: "maplibre-map-card",
     name: "MapLibre 地图卡片",
     description: "基于 MapLibre 的 HA 地图卡片，地图 URL 可配置",
     preview: true,
     documentationURL: "https://github.com/ericyzhu/home-assistant-integration-map-libre#readme"
   });
 }
-console.info("%c map-libre-card v1.1.2 ", "background:#e53935;color:#fff;padding:2px 4px;border-radius:3px 0 0 3px", "background:#424242;color:#fff;padding:2px 4px;border-radius:0 3px 3px 0");
+console.info("%c maplibre-map-card v1.2.0 ", "background:#e53935;color:#fff;padding:2px 4px;border-radius:3px 0 0 3px", "background:#424242;color:#fff;padding:2px 4px;border-radius:0 3px 3px 0");
