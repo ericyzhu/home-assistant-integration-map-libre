@@ -1,22 +1,22 @@
-"""Constants for the 中国地图（MapLibre） integration."""
+"""Constants for the MapLibre integration."""
 from __future__ import annotations
 
 import json
 import re
 
-DOMAIN = "map_cn"
-NAME = "中国地图（MapLibre）"
-VERSION = "1.0.1"
+DOMAIN = "map_libre"
+NAME = "MapLibre"
+VERSION = "1.1.0"
 
 CONF_MAP_URL = "map_url"
 CONF_GCJ02 = "gcj02"
 CONF_INVERT_MAP = "invert_map"
 
 # 卡片 JS 的静态服务路径（由集成注册，自动 inject 到前端）
-FRONTEND_URL = "/map_cn_frontend"
-FRONTEND_JS = "map-cn-card.js"
+FRONTEND_URL = "/map_libre_frontend"
+FRONTEND_JS = "map-libre-card.js"
 
-EVENT_CONFIG_CHANGED = "map_cn_config_changed"
+EVENT_CONFIG_CHANGED = "map_libre_config_changed"
 
 _TILE_PLACEHOLDERS = re.compile(r"\{z\}", re.IGNORECASE)
 

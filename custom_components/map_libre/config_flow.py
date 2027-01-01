@@ -1,4 +1,4 @@
-"""Config flow for 中国地图（MapLibre）."""
+"""Config flow for MapLibre."""
 from __future__ import annotations
 
 from typing import Any

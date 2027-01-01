@@ -1,4 +1,4 @@
-/* ---- MapCnCardEditor：可视化编辑器 ---- */
+/* ---- MapLibreCardEditor：可视化编辑器 ---- */
 
 /* ==================================================================
  * 可视化编辑器
@@ -14,7 +14,7 @@ const ENTITY_FILTER = [
   { key: "", label: "全部带坐标实体" },
 ];
 
-class MapCnCardEditor extends HTMLElement {
+class MapLibreCardEditor extends HTMLElement {
   constructor() {
     super();
     this.attachShadow({ mode: "open" });
@@ -113,7 +113,7 @@ class MapCnCardEditor extends HTMLElement {
 
         <div class="row">
           <label class="t">地图 URL</label>
-          <div class="hint">地图 URL 由 Home Assistant 集成「中国地图（MapLibre）」的配置流程管理（设置 → 设备与服务 → 中国地图（MapLibre）→ 配置），不再写进卡片 YAML 或浏览器本地存储。</div>
+          <div class="hint">地图 URL 由 Home Assistant 集成「MapLibre」的配置流程管理（设置 → 设备与服务 → MapLibre→ 配置），不再写进卡片 YAML 或浏览器本地存储。</div>
         </div>
 
         <div class="row">
@@ -436,4 +436,4 @@ class MapCnCardEditor extends HTMLElement {
 }
 
 
-export { MapCnCardEditor };
+export { MapLibreCardEditor };

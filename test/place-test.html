@@ -24,7 +24,7 @@ const hass = {
   language: "zh-Hans",
   config: { latitude: 39.9042, longitude: 116.4074, time_zone: "Asia/Shanghai", version: "2026.11.2", unit_system: { length: "km" } },
   callWS: async (msg) => {
-    if (msg.type === "map_cn/get_config") {
+    if (msg.type === "map_libre/get_config") {
       return { map_url: '{"version":8,"sources":{},"layers":[]}', gcj02: true, invert_map: false };
     }
     rec.push(msg);
@@ -45,9 +45,9 @@ const hass = {
 };
 
 try {
-  await import("../custom_components/map_cn/frontend/map-cn-card.js");
-  const el = document.createElement("map-cn-card");
-  el.setConfig({ type: "custom:map-cn-card", entities: ["person.a"], show_zones: true });
+  await import("../custom_components/map_libre/frontend/map-libre-card.js");
+  const el = document.createElement("map-libre-card");
+  el.setConfig({ type: "custom:map-libre-card", entities: ["person.a"], show_zones: true });
   document.getElementById("host").appendChild(el);
   el.hass = hass;
   await tick(250);
@@ -800,11 +800,11 @@ try {
   const twrap = document.createElement("div");
   twrap.style.cssText = "width:360px;height:300px;position:relative";
   document.getElementById("host").appendChild(twrap);
-  const ta = document.createElement("map-cn-card");
+  const ta = document.createElement("map-libre-card");
   ta.style.display = "block";
   ta.style.width = "100%";
   ta.style.height = "100%";
-  ta.setConfig({ type: "custom:map-cn-card", entities: ["person.a"], show_zones: true });
+  ta.setConfig({ type: "custom:map-libre-card", entities: ["person.a"], show_zones: true });
   twrap.appendChild(ta);
   ta.hass = hass;
   await tick(600);
@@ -836,16 +836,16 @@ try {
   // --- v2.1.12 编辑器实体选择回归 ---
   states["person.b"] = { entity_id: "person.b", state: "home", attributes: { latitude: 39.96, longitude: 116.46 } }; // 缺 friendly_name
   states["device_tracker.z"] = { entity_id: "device_tracker.z", state: "not_home" }; // 无坐标、无 attributes
-  const ed = document.createElement("map-cn-card-editor");
+  const ed = document.createElement("map-libre-card-editor");
   ed.hass = hass;
-  ed.setConfig({ type: "custom:map-cn-card", show_all: true });
+  ed.setConfig({ type: "custom:map-libre-card", show_all: true });
   document.getElementById("host").appendChild(ed);
   ed._refreshEntityPicker();
   const opts = ed.shadowRoot.querySelector("[data-pickentity]").innerHTML;
   ok(opts.includes("小明"), "编辑器下拉含带名称实体", opts);
   ok(opts.includes("person.b"), "缺名称实体回退显示 entity_id", opts);
   ok(!opts.includes("device_tracker.z"), "无坐标实体不进编辑器下拉", opts);
-  ed.setConfig({ type: "custom:map-cn-card", entities: ["person.b", "device_tracker.z"] });
+  ed.setConfig({ type: "custom:map-libre-card", entities: ["person.b", "device_tracker.z"] });
   const entHost = ed.shadowRoot.querySelector("[data-ents]");
   ok(entHost.innerHTML.includes("person.b"), "已选实体行缺名称时回退显示 id", entHost.innerHTML);
   // v2.1.15 编辑器：罗盘原点下拉

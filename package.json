@@ -1,11 +1,11 @@
 {
-  "name": "ha-map-cn",
+  "name": "ha-map-libre",
   "private": true,
   "type": "module",
   "description": "Home Assistant 集成 + MapLibre 地图卡片：地图 URL 保存在 HA config entry，支持人员/设备/区域概览与家的拖动配置",
   "scripts": {
     "lint": "eslint .",
-    "build": "esbuild src/main.js --bundle --format=esm --charset=utf8 --legal-comments=inline --loader:.css=text --outfile=custom_components/map_cn/frontend/map-cn-card.js"
+    "build": "esbuild src/main.js --bundle --format=esm --charset=utf8 --legal-comments=inline --loader:.css=text --outfile=custom_components/map_libre/frontend/map-libre-card.js"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.0",
@@ -13,7 +13,7 @@
     "esbuild": "^0.28.2",
     "globals": "^15.0.0"
   },
-  "version": "1.0.1",
+  "version": "1.1.0",
   "license": "Apache-2.0",
   "author": "RockJesus",
   "repository": {

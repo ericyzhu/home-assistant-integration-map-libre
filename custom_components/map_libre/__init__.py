@@ -1,4 +1,4 @@
-"""中国地图（MapLibre）integration: map URL stored in a HA config entry."""
+"""MapLibreintegration: map URL stored in a HA config entry."""
 from __future__ import annotations
 
 import logging

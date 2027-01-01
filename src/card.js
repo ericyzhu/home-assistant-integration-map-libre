@@ -1,4 +1,4 @@
-/* ---- MapCnCard：Lovelace 卡片主类 ---- */
+/* ---- MapLibreCard：Lovelace 卡片主类 ---- */
 
 import {
   GCJ, OFFLINE_STATES, RUNTIME_KEYS, LEGACY_FALSE_RESET_KEYS, storageKey,
@@ -37,7 +37,7 @@ const SNAP_COLOR = "#00a86b";
 const SNAP_HL_ID = "__pick_snap_hl__";
 // 「预览吸附范围」的临时圈（每个可吸附对象一圈）
 const SNAP_PREV_ID = "__snap_preview__";
-class MapCnCard extends HTMLElement {
+class MapLibreCard extends HTMLElement {
   static getStubConfig() {
     return { show_all: true, show_zones: true, show_zone_radius: true };
   }
@@ -142,7 +142,7 @@ class MapCnCard extends HTMLElement {
   }
 
   setConfig(config) {
-    if (!config || typeof config !== "object") throw new Error("map-cn-card: 配置无效");
+    if (!config || typeof config !== "object") throw new Error("map-libre-card: 配置无效");
     this._rawConfig = config;
     // height 是否由用户显式给出：未给时在可拉伸容器（sections/grid/panel）里填 100%，列布局才走兜底高
     this._heightExplicit = config.height !== undefined && config.height !== null && config.height !== "";
@@ -605,7 +605,7 @@ class MapCnCard extends HTMLElement {
     const conn = this._hass?.connection;
     if (this._cfgUnsub || this._cfgSubPromise || !conn?.subscribeEvents) return;
     this._cfgSubPromise = Promise.resolve()
-      .then(() => conn.subscribeEvents(() => { this._loadMapConfig(); }, "map_cn_config_changed"))
+      .then(() => conn.subscribeEvents(() => { this._loadMapConfig(); }, "map_libre_config_changed"))
       .then((unsub) => { this._cfgUnsub = typeof unsub === "function" ? unsub : null; })
       .catch(() => {})
       .finally(() => { this._cfgSubPromise = null; });
@@ -619,7 +619,7 @@ class MapCnCard extends HTMLElement {
     let next = null;
     let err = "";
     try {
-      const res = await hass.callWS({ type: "map_cn/get_config" });
+      const res = await hass.callWS({ type: "map_libre/get_config" });
       if (res && typeof res === "object" && res.map_url) next = res;
       else err = "not_configured";
     } catch {
@@ -757,17 +757,17 @@ class MapCnCard extends HTMLElement {
     const setupOpen = !previewCard && !mapUrl;
     const mapCfgLoading = mapCfg === undefined && !this._mapConfigErr;
     let setupTitle = "正在读取地图配置…";
-    let setupMsg = "正在从 Home Assistant 集成「中国地图（MapLibre）」读取地图 URL…";
+    let setupMsg = "正在从 Home Assistant 集成「MapLibre」读取地图 URL…";
     if (!mapCfgLoading) {
       if (this._mapConfigErr === "integration_missing") {
-        setupTitle = "需要先安装「中国地图（MapLibre）」集成";
-        setupMsg = "地图 URL 由 Home Assistant 集成（config entry）统一管理，不再保存到浏览器。请在 HACS 安装本集成并重启 Home Assistant，然后到 设置 → 设备与服务 → 添加集成 → 选择「中国地图（MapLibre）」，在配置流程里填写地图 URL。";
+        setupTitle = "需要先安装「MapLibre」集成";
+        setupMsg = "地图 URL 由 Home Assistant 集成（config entry）统一管理，不再保存到浏览器。请在 HACS 安装本集成并重启 Home Assistant，然后到 设置 → 设备与服务 → 添加集成 → 选择「MapLibre」，在配置流程里填写地图 URL。";
       } else if (rawMapUrl && !mapUrl) {
         setupTitle = "地图 URL 无效";
-        setupMsg = "集成里配置的地图 URL 无效。请打开「中国地图（MapLibre）」集成的「配置」，改为 MapLibre style.json 地址或包含 {z}/{x}/{y} 的瓦片模板地址。";
+        setupMsg = "集成里配置的地图 URL 无效。请打开「MapLibre」集成的「配置」，改为 MapLibre style.json 地址或包含 {z}/{x}/{y} 的瓦片模板地址。";
       } else {
         setupTitle = "还没有设置地图 URL";
-        setupMsg = "请到 设置 → 设备与服务 → 添加集成 → 选择「中国地图（MapLibre）」，在配置流程里填写地图 URL。地址保存在集成配置（config entry）里，所有浏览器、手机共用，不再写入本浏览器。";
+        setupMsg = "请到 设置 → 设备与服务 → 添加集成 → 选择「MapLibre」，在配置流程里填写地图 URL。地址保存在集成配置（config entry）里，所有浏览器、手机共用，不再写入本浏览器。";
       }
     }
     const layout = this._layout = this._resolveLayout();
@@ -2503,7 +2503,7 @@ class MapCnCard extends HTMLElement {
       if (list.length > 1 && !opts.auto) this._toast(`查到 ${list.length} 个结果，点下面任意一条定位`, 3000);
       return true;
     } catch (err) {
-      console.warn("[ha-map-cn] geocode failed:", err);
+      console.warn("[ha-map-libre] geocode failed:", err);
       this._setPlaceErr(`地址查询失败：${err?.message || err}`);
       return false;
     } finally {
@@ -2636,7 +2636,7 @@ class MapCnCard extends HTMLElement {
       Promise.resolve().then(() => this._update());
       return rec.addr || rec.poi;
     } catch (err) {
-      console.warn("[ha-map-cn] regeo failed:", err);
+      console.warn("[ha-map-libre] regeo failed:", err);
       this._setPlaceErr(`反查地址失败：${err?.message || err}`);
       return "";
     }
@@ -3016,7 +3016,7 @@ class MapCnCard extends HTMLElement {
       this._toast(`已添加地点：${name}`);
       Promise.resolve().then(() => { this._update(); this._renderEntityPicker(); });
     } catch (err) {
-      console.warn("[map-cn-card] zone/create failed:", err);
+      console.warn("[map-libre-card] zone/create failed:", err);
       this._setPlaceErr(`创建失败：${err?.message || err}`);
     } finally {
       if (okBtn) { okBtn.disabled = false; okBtn.textContent = "创建"; }
@@ -3247,7 +3247,7 @@ class MapCnCard extends HTMLElement {
       Promise.resolve().then(() => this._update());
       return true;
     } catch (err) {
-      console.warn("[map-cn-card] config/core/update failed:", err);
+      console.warn("[map-libre-card] config/core/update failed:", err);
       this._setGeoHint(`${done}（同步到 HA 失败：${err?.message || err}）`);
       Promise.resolve().then(() => this._update());
       return false;
@@ -3501,7 +3501,7 @@ class MapCnCard extends HTMLElement {
       // 桌面：OSM 官方链接在国内不一定可达，优先高德（坐标按 WGS84 传入，由高德自行转换）
       url = `https://uri.amap.com/marker?position=${lng},${lat}&name=${encodeURIComponent(
         st.attributes?.friendly_name || this._detailEntity
-      )}&coordinate=wgs84&callnative=1&src=ha-map-cn`;
+      )}&coordinate=wgs84&callnative=1&src=ha-map-libre`;
     }
     window.open(url, "_blank", "noreferrer");
   }
@@ -3744,7 +3744,7 @@ class MapCnCard extends HTMLElement {
       this._renderDetailHeader();
       Promise.resolve().then(() => { this._update(); this._renderList(); });
     } catch (e2) {
-      console.warn("[ha-map-cn] zone/update failed:", e2);
+      console.warn("[ha-map-libre] zone/update failed:", e2);
       fail(`保存失败：${e2?.message || e2}`);
     } finally {
       if (yes) { yes.disabled = false; yes.textContent = "保存"; }
@@ -3768,7 +3768,7 @@ class MapCnCard extends HTMLElement {
       this._toast("已删除该地点");
       Promise.resolve().then(() => { this._update(); this._renderList(); this._renderEntityPicker(); });
     } catch (err) {
-      console.warn("[ha-map-cn] zone/delete failed:", err);
+      console.warn("[ha-map-libre] zone/delete failed:", err);
       this._toast(`删除失败：${err?.message || err}`, 3600);
     } finally {
       if (yes) { yes.disabled = false; yes.textContent = "删除"; }
@@ -3844,7 +3844,7 @@ class MapCnCard extends HTMLElement {
       }
       out.reverse(); // 最新在前
     }
-    return out.slice(0, MapCnCard.ACTIVITY_MAX);
+    return out.slice(0, MapLibreCard.ACTIVITY_MAX);
   }
 
   _renderActivity() {
@@ -4505,9 +4505,9 @@ class MapCnCard extends HTMLElement {
   }
 
   static async getConfigElement() {
-    return document.createElement("map-cn-card-editor");
+    return document.createElement("map-libre-card-editor");
   }
 }
 
 
-export { MapCnCard };
+export { MapLibreCard };

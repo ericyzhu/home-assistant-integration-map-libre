@@ -1,4 +1,4 @@
-# 🗺️ ha-map-cn · 中国地图卡片（MapLibre 集成）
+# 🗺️ ha-map-libre · MapLibre 地图卡片（MapLibre 集成）
 
 > Home Assistant 自定义集成 + 地图卡片：**MapLibre** 渲染，地图源不再内置——地图 URL 通过 Home Assistant 的**配置流程（config entry）**设置，卡片从集成读取，不再写入浏览器本地存储。交互与视觉对齐官方 `hui-map-card`。
 
@@ -10,7 +10,7 @@
 
 **一键安装**（市场 → 浏览并搜索「China Map Card」）：
 
-[![Open in 市场](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=RockJesus&repo=ha-map-cn&category=dashboard)
+[![Open in 市场](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=RockJesus&repo=ha-map-libre&category=dashboard)
 
 ---
 
@@ -31,7 +31,7 @@
 - 🗑 **卡片内删除地点**：区域详情里的垃圾桶图标，确认后删除该 `zone.*`，删前提示区域内是否还有对象（`zone.home` 不提供）
 - 🛰️ **轨迹线**：自动订阅 `history/stream`，悬停显示时间
 - 🎨 **暗色主题**：跟随 HA；浅色栅格底图可打开 `invert_map` 用反色滤镜近似暗色
-- 📦 **集成自带前端**：MapLibre GL JS 随卡片打包进 `map-cn-card.js`，集成自动注册静态路径与模块 URL，不需要手动加 Lovelace 资源
+- 📦 **集成自带前端**：MapLibre GL JS 随卡片打包进 `map-libre-card.js`，集成自动注册静态路径与模块 URL，不需要手动加 Lovelace 资源
 
 ## 📸 截图
 
@@ -42,11 +42,11 @@
 **HACS 自定义仓库（推荐）**
 
 1. HACS → 右上角 ⋮ → 添加自定义仓库 → 填 `https://github.com/ericyzhu/home-assistant-integration-map-cn`，类别选 **Integration**；
-2. 下载集成「**中国地图（MapLibre）**」并**重启 Home Assistant**；
-3. 设置 → 设备与服务 → 添加集成 → 搜「**中国地图（MapLibre）**」→ 在配置流程里填写**地图 URL**（以及是否开启 GCJ-02 纠偏 / 深色反色）；
-4. 刷新浏览器后，集成会自动把 `map-cn-card.js` 作为前端模块加载，在仪表盘添加卡片时选「中国地图卡片」即可，**不需要手动添加 Lovelace 资源**。
+2. 下载集成「**MapLibre**」并**重启 Home Assistant**；
+3. 设置 → 设备与服务 → 添加集成 → 搜「**MapLibre**」→ 在配置流程里填写**地图 URL**（以及是否开启 GCJ-02 纠偏 / 深色反色）；
+4. 刷新浏览器后，集成会自动把 `map-libre-card.js` 作为前端模块加载，在仪表盘添加卡片时选「MapLibre 地图卡片」即可，**不需要手动添加 Lovelace 资源**。
 
-> 如果你之前按旧版本把 `/local/map-cn-card.js` 加进过 Lovelace 资源，请删掉那条旧资源，避免重复加载旧卡片。
+> 如果你之前按旧版本把 `/local/map-libre-card.js` 加进过 Lovelace 资源，请删掉那条旧资源，避免重复加载旧卡片。
 
 ## 🧭 为什么需要它 / 地图 URL 从哪来
 
@@ -70,14 +70,14 @@
 
 卡片**不再内置任何地图源**，也**不再把地图 URL 存进浏览器 localStorage 或卡片 YAML**。地图 URL 保存在 Home Assistant 的**集成配置项（config entry）**里：
 
-1. 安装并重启后，进入 **设置 → 设备与服务 → 添加集成**，搜索并选择「**中国地图（MapLibre）**」；
+1. 安装并重启后，进入 **设置 → 设备与服务 → 添加集成**，搜索并选择「**MapLibre**」；
 2. 在配置流程的「**设置地图 URL**」页面填写地图 URL（MapLibre `style.json` 地址或 `{z}/{x}/{y}` 瓦片模板），按需勾选：
    - **坐标系纠偏（GCJ-02 底图）**：高德 / 腾讯瓦片等 GCJ-02 底图打开；
    - **深色模式反色底图**：浅色栅格图源在深色主题下可打开；
 3. 提交后配置写入该集成条目（`.storage/core.config_entries`），所有浏览器/设备共享；
-4. 卡片通过 `map_cn/get_config` WebSocket 命令读取配置并加载地图；配置变更时集成会广播 `map_cn_config_changed`，已打开的卡片自动重新读取。
+4. 卡片通过 `map_libre/get_config` WebSocket 命令读取配置并加载地图；配置变更时集成会广播 `map_libre_config_changed`，已打开的卡片自动重新读取。
 
-**修改地图 URL**：设置 → 设备与服务 → 中国地图（MapLibre）→ 点「**配置**」，在选项流程里改动即可（也可点卡片设置抽屉里的「打开集成配置」按钮跳转）。如果样式加载失败，地图顶部会显示错误条，带「修改 URL」（打开集成页面）与「重试」按钮。
+**修改地图 URL**：设置 → 设备与服务 → MapLibre→ 点「**配置**」，在选项流程里改动即可（也可点卡片设置抽屉里的「打开集成配置」按钮跳转）。如果样式加载失败，地图顶部会显示错误条，带「修改 URL」（打开集成页面）与「重试」按钮。
 
 > 卡片在未检测到集成时会显示提示面板，说明如何安装/添加集成，不再提供浏览器内输入框。
 
@@ -108,16 +108,16 @@
 最小可用：
 
 ```yaml
-type: custom:map-cn-card
+type: custom:map-libre-card
 show_all: true
 ```
 
-> 地图 URL、GCJ-02 纠偏、深色反色底图**不在卡片 YAML 里配置**，统一走「中国地图（MapLibre）」集成的配置流程。
+> 地图 URL、GCJ-02 纠偏、深色反色底图**不在卡片 YAML 里配置**，统一走「MapLibre」集成的配置流程。
 
 完整字段：
 
 ```yaml
-type: custom:map-cn-card
+type: custom:map-libre-card
 title: 家人位置               # 可选，显示顶部标题栏
 height: 400                  # 卡片高度（px），默认 360
 
@@ -349,14 +349,14 @@ masonry 列布局兜底 360px（列布局父容器没有确定高度，不能填
 想强制指定用 `layout`：
 
 ```yaml
-type: custom:map-cn-card
+type: custom:map-libre-card
 layout: full      # full=铺满 | compact=固定高度 | 不填=自动判断
 ```
 
 **视图是 sections（网格）、卡片被困在固定高度格子里？** 三种办法任选：
 
 ```yaml
-type: custom:map-cn-card
+type: custom:map-libre-card
 fill: true        # 写法一：YAML 强制铺满（最稳）
 ```
 
@@ -421,7 +421,7 @@ fill: true        # 写法一：YAML 强制铺满（最稳）
 
 | 行为 | 说明 |
 |---|---|
-| 存储位置 | 浏览器 `localStorage`，键名 `map-cn-card:<仪表盘路径>#v<视图>c<卡片序号>` |
+| 存储位置 | 浏览器 `localStorage`，键名 `map-libre-card:<仪表盘路径>#v<视图>c<卡片序号>` |
 | 生效范围 | 仅当前浏览器，不同步到服务器、不影响其他设备 |
 | 与 YAML 的优先级 | 本地保存的值覆盖 YAML 里的同名键 |
 | 一键还原 | 抽屉底部「恢复默认」→ 清除本地记录，回到 YAML 配置 |
@@ -482,36 +482,36 @@ HA 里的实体坐标是 **WGS84**。高德 / 腾讯等国内底图使用 **GCJ-
 
 | 项目 | 取值 |
 |---|---|
-| 卡片类型 | `custom:map-cn-card`（`window.customCards` 注册，带 `preview` 与文档链接） |
+| 卡片类型 | `custom:map-libre-card`（`window.customCards` 注册，带 `preview` 与文档链接） |
 | 资源类型 | **JavaScript Module**（单文件 ESM，已内置 MapLibre GL JS） |
-| 集成 | `custom_components/map_cn/`（config flow + options flow + WebSocket `map_cn/get_config`） |
+| 集成 | `custom_components/map_libre/`（config flow + options flow + WebSocket `map_libre/get_config`） |
 | 配置存储 | Home Assistant config entry（`.storage/core.config_entries`），不写浏览器 localStorage / 卡片 YAML |
-| 前端加载 | 集成通过 `frontend.add_extra_js_url` 自动加载 `map_cn_frontend/map-cn-card.js`，卡片构建产物放在 `custom_components/map_cn/frontend/` |
+| 前端加载 | 集成通过 `frontend.add_extra_js_url` 自动加载 `map_libre_frontend/map-libre-card.js`，卡片构建产物放在 `custom_components/map_libre/frontend/` |
 | 市场元数据 | `hacs.json`：`name` / `render_readme` / `homeassistant`（类别 Integration） |
 | 最低 HA | 2025.1 |
 | 仓库元数据 | 描述 + topics（`hacs` / `home-assistant` / `lovelace` / `custom-card` / `integration`），CI 跑 HACS Action 与 ESLint |
-| 编辑器 | `getConfigElement()` 返回 `map-cn-card-editor`；`getStubConfig()` 提供默认配置 |
+| 编辑器 | `getConfigElement()` 返回 `map-libre-card-editor`；`getStubConfig()` 提供默认配置 |
 
-> 前端 JS 也可以手动作为 Lovelace 资源加载：`/map_cn_frontend/map-cn-card.js`（类型 JavaScript Module），但正常安装集成后会自动加载，无需手动添加。
+> 前端 JS 也可以手动作为 Lovelace 资源加载：`/map_libre_frontend/map-libre-card.js`（类型 JavaScript Module），但正常安装集成后会自动加载，无需手动添加。
 
 ## 开发
 
-源码在 `src/` 下，`src/main.js` 是构建入口；依赖 `maplibre-gl`（底图渲染，esbuild 打包进单文件），构建产物是 `custom_components/map_cn/frontend/map-cn-card.js`（提交进仓库）。
+源码在 `src/` 下，`src/main.js` 是构建入口；依赖 `maplibre-gl`（底图渲染，esbuild 打包进单文件），构建产物是 `custom_components/map_libre/frontend/map-libre-card.js`（提交进仓库）。
 
 要脱离 HA 调样式，给卡片喂一份假数据即可：`card.setConfig({...})` 之后设 `card.hass = { states: {...} }`，标记和区域就会渲染；依赖 `callWS` 的轨迹、历史、实体注册表会自动跳过，不会报错。
 
-构建与检查：`pnpm install` 后，`pnpm lint`（ESLint，零告警是发布门槛）、`pnpm build`（esbuild 把 `src/` 与 maplibre-gl 打成 `custom_components/map_cn/frontend/map-cn-card.js`，`--loader:.css=text` 把 MapLibre CSS 内联进 bundle；产物要提交进仓库）。Python 侧改完可跑 `python3 -m py_compile custom_components/map_cn/*.py`。
+构建与检查：`pnpm install` 后，`pnpm lint`（ESLint，零告警是发布门槛）、`pnpm build`（esbuild 把 `src/` 与 maplibre-gl 打成 `custom_components/map_libre/frontend/map-libre-card.js`，`--loader:.css=text` 把 MapLibre CSS 内联进 bundle；产物要提交进仓库）。Python 侧改完可跑 `python3 -m py_compile custom_components/map_libre/*.py`。
 
 文件结构：
 
 ```
-custom_components/map_cn/   # HA 集成（HACS 安装这个目录）
-  __init__.py                  # 注册静态路径、自动加载前端模块、WebSocket map_cn/get_config
+custom_components/map_libre/   # HA 集成（HACS 安装这个目录）
+  __init__.py                  # 注册静态路径、自动加载前端模块、WebSocket map_libre/get_config
   config_flow.py               # 初始配置流程（设置地图 URL）+ options flow（修改地图 URL）
   const.py                     # 常量与地图 URL 校验
   manifest.json                # 集成清单
   translations/                # 中文 / 英文配置流程文案
-  frontend/map-cn-card.js   # 构建产物：esbuild 打包 src/ + MapLibre（提交进仓库）
+  frontend/map-libre-card.js   # 构建产物：esbuild 打包 src/ + MapLibre（提交进仓库）
 src/main.js                    # 构建入口：注册卡片与编辑器两个自定义元素
 src/shared.js                  # 共享常量与工具（地图 URL → MapLibre 样式 / GCJ-02 纠偏 / 布局 / 图标 / 本地存储）
 src/engine.js                  # MapLibreEngine：MapLibre 底图 + DOM 覆盖层（标记 / 聚合 / 轨迹 / 圈层）
@@ -537,13 +537,13 @@ images/                        # README 截图
 | v1.0.9 | v1.1.0 |
 | v1.9.9 | v2.0.0 |
 
-一次发布 = 三处同步：`src/shared.js` 的 `CARD_VERSION` / `src/main.js` 的 `console.info` 版本串 / `custom_components/map_cn/const.py` 与 `manifest.json` 的版本串，本 README 的版本历史新增一条（如有），同名 git tag + GitHub Release。
+一次发布 = 三处同步：`src/shared.js` 的 `CARD_VERSION` / `src/main.js` 的 `console.info` 版本串 / `custom_components/map_libre/const.py` 与 `manifest.json` 的版本串，本 README 的版本历史新增一条（如有），同名 git tag + GitHub Release。
 
 ---
 
 ## 已知限制
 
-1. **产物较大**：MapLibre GL JS 随卡片打包，`custom_components/map_cn/frontend/map-cn-card.js` 约 1.8 MB（单文件、自包含，无 CDN 依赖）。
+1. **产物较大**：MapLibre GL JS 随卡片打包，`custom_components/map_libre/frontend/map-libre-card.js` 约 1.8 MB（单文件、自包含，无 CDN 依赖）。
 2. **聚合为屏幕像素贪心算法**：不做层级金字塔，缩放到不同级别时每次重算；实体过千会有明显卡顿（DOM 标记方案的天花板）。
 3. **底图依赖你的地图 URL**：卡片不提供任何默认地图；样式 / 瓦片的可用性、CORS、配额由对应服务决定。
 4. **深色反色是 CSS 滤镜**：集成里的「深色模式反色底图」对浅色栅格底图近似暗色，矢量样式建议直接用自带的暗色 style 或在样式里配色。
