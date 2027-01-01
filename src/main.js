@@ -36,7 +36,7 @@ if (!window.customCards.some((entry) => entry && entry.type === "maplibre-map-ca
     name: "MapLibre 地图卡片",
     description: "基于 MapLibre 的 HA 地图卡片，地图 URL 可配置",
     preview: true,
-    documentationURL: "https://github.com/ericyzhu/home-assistant-integration-map-libre#readme",
+    documentationURL: "https://github.com/ericyzhu/home-assistant-integration-maplibre-map#readme",
   });
 }
 

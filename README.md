@@ -25,11 +25,11 @@
 
 ## 安装
 
-[![Open your Home Assistant instance and open a repository in the Marketplace.](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=ericyzhu&repository=home-assistant-integration-map-libre)
+[![Open your Home Assistant instance and open a repository in the Marketplace.](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=ericyzhu&repository=home-assistant-integration-maplibre-map)
 
 **Marketplace 自定义仓库**
 
-1. Marketplace → 右上角 ⋮ → 添加自定义仓库 → 填 `https://github.com/ericyzhu/home-assistant-integration-map-libre`；
+1. Marketplace → 右上角 ⋮ → 添加自定义仓库 → 填 `https://github.com/ericyzhu/home-assistant-integration-maplibre-map`；
 2. 安装集成「**MapLibre**」；
 3. 设置 → 设备与服务 → 添加集成 → 搜「**MapLibre**」→ 在配置流程里填写**地图 URL**（以及是否开启 GCJ-02 纠偏 / 深色反色）；
 4. 刷新浏览器后，集成会自动把 `maplibre-map-card.js` 作为前端模块加载，在仪表盘添加卡片时选「MapLibre 地图卡片」即可，**不需要手动添加 Lovelace 资源**。
