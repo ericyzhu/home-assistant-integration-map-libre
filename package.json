@@ -18,9 +18,9 @@
   "author": "RockJesus",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/ericyzhu/home-assistant-integration-map-cn.git"
+    "url": "git+https://github.com/ericyzhu/home-assistant-integration-map-libre.git"
   },
-  "homepage": "https://github.com/ericyzhu/home-assistant-integration-map-cn#readme",
+  "homepage": "https://github.com/ericyzhu/home-assistant-integration-map-libre#readme",
   "keywords": [
     "home-assistant",
     "hacs",
