@@ -2258,6 +2258,8 @@ class MapLibreCard extends HTMLElement {
     const cfg = this._config;
     const hours = Number(cfg.hours_to_show) || 0;
     if (hours <= 0) {
+      // 取消订阅：递增 token，旧订阅在途消息（或晚到的 unsubscribe 回调）一律丢弃
+      this._trackToken = (this._trackToken || 0) + 1;
       if (this._trackUnsub) { this._trackUnsub(); this._trackUnsub = null; }
       this._trackSig = "";
       this._trackPoints = {};
@@ -2271,6 +2273,8 @@ class MapLibreCard extends HTMLElement {
       return;
     }
     this._trackSig = sig;
+    // 只在真正重订阅时递增 token，不能每次 _update 都递增（否则在途历史消息会被误丢）
+    const token = (this._trackToken = (this._trackToken || 0) + 1);
     if (this._trackUnsub) { this._trackUnsub(); this._trackUnsub = null; }
 
     const conn = this._hass?.connection;
@@ -2281,13 +2285,14 @@ class MapLibreCard extends HTMLElement {
     Promise.resolve(
       conn.subscribeMessage(
         (msg) => {
+          if (token !== this._trackToken) return;
           if (!msg?.states) return;
           Object.entries(msg.states).forEach(([id, arr]) => {
             const pts = (arr || [])
               .map((st) => {
                 const lat = st.a?.latitude, lng = st.a?.longitude;
                 if (typeof lat !== "number" || typeof lng !== "number") return null;
-                // history/stream 的时间字段：minimal_response 下是 lc(秒)，否则可能是 ISO
+                // history/stream 的时间字段：压缩态是 lu/lc（秒级时间戳），非压缩可能是 ISO
                 const raw = st.lc ?? st.last_changed ?? st.lu ?? st.last_updated ?? null;
                 let t = null;
                 if (typeof raw === "number") t = raw < 1e12 ? raw * 1000 : raw;
@@ -2295,7 +2300,16 @@ class MapLibreCard extends HTMLElement {
                 return { lat, lng, t };
               })
               .filter(Boolean);
-            this._trackPoints[id] = pts;
+            if (!pts.length) return;
+            // history/stream 的后续消息是「增量」（每个实体只带 1~N 条新状态），
+            // 不能整体覆盖已有历史点，否则轨迹会被截成只剩最后几条。按时间合并去重。
+            const merged = new Map();
+            let untimed = [];
+            for (const p of [...(this._trackPoints[id] || []), ...pts]) {
+              if (p.t == null) untimed.push(p);
+              else merged.set(p.t, p);
+            }
+            this._trackPoints[id] = [...merged.values()].sort((a, b) => a.t - b.t).concat(untimed);
           });
           this._paintTracks();
         },
@@ -2309,12 +2323,16 @@ class MapLibreCard extends HTMLElement {
         }
       )
     )
-      .then((unsub) => { this._trackUnsub = unsub; })
-      .catch(() => { this._trackUnsub = null; });
+      .then((unsub) => {
+        if (token !== this._trackToken) { try { unsub?.(); } catch { /* noop */ } return; }
+        this._trackUnsub = unsub;
+      })
+      .catch(() => { if (token === this._trackToken) this._trackUnsub = null; });
   }
 
   _paintTracks() {
     const cfg = this._config;
+    if (!(Number(cfg?.hours_to_show) > 0)) { this._engine.clearPaths(); return; }
     const shift = this._basemapShift;
     const paths = [];
     Object.entries(this._trackPoints).forEach(([id, pts]) => {

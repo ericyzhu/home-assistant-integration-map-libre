@@ -6,7 +6,7 @@ import re
 
 DOMAIN = "map_libre"
 NAME = "MapLibre"
-VERSION = "1.1.1"
+VERSION = "1.1.2"
 
 CONF_MAP_URL = "map_url"
 CONF_GCJ02 = "gcj02"

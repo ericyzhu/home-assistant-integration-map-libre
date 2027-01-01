@@ -927,6 +927,48 @@ try {
   await tick(900);
   ok(Math.abs(el._engine.zoom - zoomBeforeFocus) < 0.01, "focusEntity 保持当前 zoom 不变", `${zoomBeforeFocus} -> ${el._engine.zoom}`);
   ok(Math.abs(el._engine.center.lat - 39.95) < 0.01 && Math.abs(el._engine.center.lng - 116.45) < 0.01, "focusEntity 平移到目标实体", JSON.stringify(el._engine.center));
+
+  // 轨迹：后续增量消息不能覆盖历史；关闭后路径/箭头/命中层全部清除
+  let trackCb = null, trackUnsubbed = false;
+  const hassT = {
+    ...hass,
+    connection: {
+      subscribeMessage: async (cb) => { trackCb = cb; return () => { trackUnsubbed = true; }; },
+      sendMessagePromise: async () => [],
+      subscribeEvents: async () => () => {},
+    },
+  };
+  const gt = document.createElement("map-libre-card");
+  gt.setConfig({ type: "custom:map-libre-card", persist: false, entities: ["person.a"], hours_to_show: 1, fit_entities: false, show_zones: false });
+  document.getElementById("host").appendChild(gt);
+  gt.hass = hassT;
+  await tick(130);
+  ok(typeof trackCb === "function", "开启轨迹后订阅 history/stream");
+  if (typeof trackCb === "function") {
+    trackCb({ states: { "person.a": [
+      { a: { latitude: 39.92, longitude: 116.43 }, lu: 1000 },
+      { a: { latitude: 39.93, longitude: 116.44 }, lu: 1060 },
+    ] } });
+    await tick(40);
+    ok(gt._trackPoints["person.a"]?.length === 2, "初始历史轨迹点写入", String(gt._trackPoints["person.a"]?.length));
+    trackCb({ states: { "person.a": [
+      { a: { latitude: 39.94, longitude: 116.45 }, lu: 1120 },
+    ] } });
+    await tick(40);
+    ok(gt._trackPoints["person.a"]?.length === 3, "后续增量历史消息合并而不覆盖旧轨迹", String(gt._trackPoints["person.a"]?.length));
+    trackCb({ states: { "person.a": [
+      { a: { latitude: 39.94, longitude: 116.45 }, lu: 1120 },
+    ] } });
+    await tick(40);
+    ok(gt._trackPoints["person.a"]?.length === 3, "重复时间戳轨迹点去重", String(gt._trackPoints["person.a"]?.length));
+    ok((gt._engine._paths || []).length === 1, "轨迹路径已渲染");
+    gt.setConfig({ type: "custom:map-libre-card", persist: false, entities: ["person.a"], hours_to_show: 0, fit_entities: false, show_zones: false });
+    await tick(100);
+    ok(!gt._trackPoints["person.a"], "关闭轨迹后清空轨迹点", JSON.stringify(gt._trackPoints));
+    ok(!(gt._engine._paths || []).length && !gt._engine._arrowGroup && !gt._engine._hitGroup, "关闭轨迹后路径/箭头/命中层全部清除");
+    ok(trackUnsubbed === true, "关闭轨迹时退订 history/stream");
+  }
+  gt.remove();
 } catch (e) {
   lines.push(`FAIL 运行异常 :: ${e && e.stack ? e.stack : e}`);
 }

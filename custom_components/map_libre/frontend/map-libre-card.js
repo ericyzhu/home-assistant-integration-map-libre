@@ -24075,7 +24075,7 @@ var GCJ = /* @__PURE__ */ (() => {
   };
 })();
 var LS_PREFIX = "map-libre-card:";
-var CARD_VERSION = "1.1.1";
+var CARD_VERSION = "1.1.2";
 var ZONE_DEFAULT_ON_VERSION = "2.0.2";
 var OFFLINE_STATES = /* @__PURE__ */ new Set(["unavailable", "unknown"]);
 var RUNTIME_KEYS = [
@@ -24759,6 +24759,10 @@ var MapLibreEngine = class _MapLibreEngine extends EventTarget {
   clearPaths() {
     this._pathGroups.forEach((el) => el.remove());
     this._pathGroups.clear();
+    this._arrowGroup?.remove();
+    this._arrowGroup = null;
+    this._hitGroup?.remove();
+    this._hitGroup = null;
     this._paths = [];
   }
   _layoutPaths(w, h) {
@@ -27483,6 +27487,7 @@ var MapLibreCard = class _MapLibreCard extends HTMLElement {
     const cfg = this._config;
     const hours = Number(cfg.hours_to_show) || 0;
     if (hours <= 0) {
+      this._trackToken = (this._trackToken || 0) + 1;
       if (this._trackUnsub) {
         this._trackUnsub();
         this._trackUnsub = null;
@@ -27499,6 +27504,7 @@ var MapLibreCard = class _MapLibreCard extends HTMLElement {
       return;
     }
     this._trackSig = sig;
+    const token = this._trackToken = (this._trackToken || 0) + 1;
     if (this._trackUnsub) {
       this._trackUnsub();
       this._trackUnsub = null;
@@ -27510,6 +27516,7 @@ var MapLibreCard = class _MapLibreCard extends HTMLElement {
     Promise.resolve(
       conn.subscribeMessage(
         (msg) => {
+          if (token !== this._trackToken) return;
           if (!msg?.states) return;
           Object.entries(msg.states).forEach(([id, arr]) => {
             const pts = (arr || []).map((st) => {
@@ -27524,7 +27531,14 @@ var MapLibreCard = class _MapLibreCard extends HTMLElement {
               }
               return { lat, lng, t };
             }).filter(Boolean);
-            this._trackPoints[id] = pts;
+            if (!pts.length) return;
+            const merged = /* @__PURE__ */ new Map();
+            let untimed = [];
+            for (const p of [...this._trackPoints[id] || [], ...pts]) {
+              if (p.t == null) untimed.push(p);
+              else merged.set(p.t, p);
+            }
+            this._trackPoints[id] = [...merged.values()].sort((a, b) => a.t - b.t).concat(untimed);
           });
           this._paintTracks();
         },
@@ -27538,13 +27552,24 @@ var MapLibreCard = class _MapLibreCard extends HTMLElement {
         }
       )
     ).then((unsub) => {
+      if (token !== this._trackToken) {
+        try {
+          unsub?.();
+        } catch {
+        }
+        return;
+      }
       this._trackUnsub = unsub;
     }).catch(() => {
-      this._trackUnsub = null;
+      if (token === this._trackToken) this._trackUnsub = null;
     });
   }
   _paintTracks() {
     const cfg = this._config;
+    if (!(Number(cfg?.hours_to_show) > 0)) {
+      this._engine.clearPaths();
+      return;
+    }
     const shift = this._basemapShift;
     const paths = [];
     Object.entries(this._trackPoints).forEach(([id, pts]) => {
@@ -30170,4 +30195,4 @@ if (!window.customCards.some((entry) => entry && entry.type === "map-libre-card"
     documentationURL: "https://github.com/ericyzhu/home-assistant-integration-map-libre#readme"
   });
 }
-console.info("%c map-libre-card v1.1.1 ", "background:#e53935;color:#fff;padding:2px 4px;border-radius:3px 0 0 3px", "background:#424242;color:#fff;padding:2px 4px;border-radius:0 3px 3px 0");
+console.info("%c map-libre-card v1.1.2 ", "background:#e53935;color:#fff;padding:2px 4px;border-radius:3px 0 0 3px", "background:#424242;color:#fff;padding:2px 4px;border-radius:0 3px 3px 0");

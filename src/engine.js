@@ -547,6 +547,11 @@ class MapLibreEngine extends EventTarget {
   clearPaths() {
     this._pathGroups.forEach((el) => el.remove());
     this._pathGroups.clear();
+    // 方向箭头与悬停命中圆也在轨迹层里，必须一并移除，避免关掉轨迹后地图上还残留元素
+    this._arrowGroup?.remove();
+    this._arrowGroup = null;
+    this._hitGroup?.remove();
+    this._hitGroup = null;
     this._paths = [];
   }
 
