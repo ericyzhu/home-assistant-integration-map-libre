@@ -24075,7 +24075,7 @@ var GCJ = /* @__PURE__ */ (() => {
   };
 })();
 var LS_PREFIX = "map-libre-card:";
-var CARD_VERSION = "1.1.0";
+var CARD_VERSION = "1.1.1";
 var ZONE_DEFAULT_ON_VERSION = "2.0.2";
 var OFFLINE_STATES = /* @__PURE__ */ new Set(["unavailable", "unknown"]);
 var RUNTIME_KEYS = [
@@ -28880,7 +28880,8 @@ var MapLibreCard = class _MapLibreCard extends HTMLElement {
     this._showDetail(entityId);
     this._userSelected = true;
     this._engine._userMoved = true;
-    const z = Math.max(Number(zoom ?? 0) || 16, 16);
+    const curZ = Number(this._engine?.zoom);
+    const z = zoom != null && Number.isFinite(Number(zoom)) ? Number(zoom) : curZ;
     let offX = 0, offY = 0;
     if (this._isFull && this._panelOpen) {
       const dockBottom = window.innerWidth <= 600;
@@ -28888,9 +28889,9 @@ var MapLibreCard = class _MapLibreCard extends HTMLElement {
       if (dockBottom) offY = -pad * 0.35;
       else offX = -pad * 0.35;
     }
-    const mPerLng = 360 / (2 ** z * 256);
+    const mPerLng = 360 / (2 ** (Number.isFinite(z) ? z : 12) * 256);
     const mPerLat = mPerLng / Math.cos(lat * Math.PI / 180);
-    this._engine.flyTo(lat + offY * mPerLat, lng + offX * mPerLng, z, 550, { forceZoom: true });
+    this._engine.flyTo(lat + offY * mPerLat, lng + offX * mPerLng, z, 550);
   }
   /* ---- 实体详情（最近活动）---- */
   _showDetail(entityId) {
@@ -30169,4 +30170,4 @@ if (!window.customCards.some((entry) => entry && entry.type === "map-libre-card"
     documentationURL: "https://github.com/ericyzhu/home-assistant-integration-map-libre#readme"
   });
 }
-console.info("%c map-libre-card v1.1.0 ", "background:#e53935;color:#fff;padding:2px 4px;border-radius:3px 0 0 3px", "background:#424242;color:#fff;padding:2px 4px;border-radius:0 3px 3px 0");
+console.info("%c map-libre-card v1.1.1 ", "background:#e53935;color:#fff;padding:2px 4px;border-radius:3px 0 0 3px", "background:#424242;color:#fff;padding:2px 4px;border-radius:0 3px 3px 0");

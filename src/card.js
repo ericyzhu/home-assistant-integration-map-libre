@@ -3613,9 +3613,10 @@ class MapLibreCard extends HTMLElement {
     this._showDetail(entityId);
     this._userSelected = true; // 阻止抽屉展开后的自动 refit 把视角抢走
     this._engine._userMoved = true; // 用户主动选了实体，后续 fitBounds 不再抢视角
-    // 聚焦人员时直接缩到街道级（z=16），不要按最近标记距离算——
-    // 否则一个人员在家、另一个在外地，最近标记相距数百公里，算法会把 zoom 拉回全国视图
-    const z = Math.max(Number(zoom ?? 0) || 16, 16);
+    // 聚焦只平移、不改变当前缩放级别：点选人员 / 设备 / 区域时保持用户当前的 zoom。
+    // 传入显式 zoom 时按指定级别（当前没有调用方传），否则沿用引擎当前 zoom。
+    const curZ = Number(this._engine?.zoom);
+    const z = zoom != null && Number.isFinite(Number(zoom)) ? Number(zoom) : curZ;
     let offX = 0, offY = 0; // 像素偏移：面板 dock 在哪侧就把中心往对侧挪
     if (this._isFull && this._panelOpen) {
       const dockBottom = window.innerWidth <= 600;
@@ -3626,10 +3627,10 @@ class MapLibreCard extends HTMLElement {
       if (dockBottom) offY = -pad * 0.35;
       else offX = -pad * 0.35;
     }
-    // 像素偏移 → 经纬度偏移（当前 zoom 下）
-    const mPerLng = 360 / (2 ** z * 256);
+    // 像素偏移 → 经纬度偏移（按实际飞行时的 zoom 换算，避免保持当前 zoom 时偏移量算错）
+    const mPerLng = 360 / (2 ** (Number.isFinite(z) ? z : 12) * 256);
     const mPerLat = mPerLng / Math.cos((lat * Math.PI) / 180);
-    this._engine.flyTo(lat + offY * mPerLat, lng + offX * mPerLng, z, 550, { forceZoom: true });
+    this._engine.flyTo(lat + offY * mPerLat, lng + offX * mPerLng, z, 550);
   }
 
   /* ---- 实体详情（最近活动）---- */

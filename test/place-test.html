@@ -919,6 +919,14 @@ try {
   ok(gc._meetsConditions() === false, "conditions 实体不存在视为不满足");
   gc.remove();
   delete states["geo_location.n1"]; delete states["geo_location.n2h"]; delete states["geo_location.o1"];
+
+  // focusEntity 保持当前 zoom，只平移
+  el._engine.setView(39.9042, 116.4074, 10.5);
+  const zoomBeforeFocus = el._engine.zoom;
+  el.focusEntity("person.a");
+  await tick(900);
+  ok(Math.abs(el._engine.zoom - zoomBeforeFocus) < 0.01, "focusEntity 保持当前 zoom 不变", `${zoomBeforeFocus} -> ${el._engine.zoom}`);
+  ok(Math.abs(el._engine.center.lat - 39.95) < 0.01 && Math.abs(el._engine.center.lng - 116.45) < 0.01, "focusEntity 平移到目标实体", JSON.stringify(el._engine.center));
 } catch (e) {
   lines.push(`FAIL 运行异常 :: ${e && e.stack ? e.stack : e}`);
 }
