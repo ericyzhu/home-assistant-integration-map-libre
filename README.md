@@ -1,4 +1,4 @@
-# Home Assistant MapLibre 社区集成
+# Home Assistant MapLibre 地图社区集成
 
 > 本仓库 fork 自 [RockJesus/ha-map-cn](https://github.com/RockJesus/ha-map-cn)。
 
