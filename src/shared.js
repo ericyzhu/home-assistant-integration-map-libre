@@ -1,6 +1,6 @@
 /* ---- 共享常量与工具（底图源 / GCJ-02 纠偏 / 布局 / 图标 / 本地存储）---- */
 
-/* ---- GCJ-02 → WGS84（高德底图时把 WGS84 标记投到底图坐标系） ---- */
+/* ---- WGS84 ↔ GCJ-02（仅当用户的地图 URL 使用 GCJ-02 坐标系并开启 gcj02 选项时使用） ---- */
 const GCJ = (() => {
   const a = 6378245.0, ee = 0.00669342162296594;
   const tLat = (x, y) => {
@@ -48,7 +48,7 @@ const GCJ = (() => {
 /* ---- 运行时设置持久化（浏览器本地，不改 /config/.storage 里的仪表盘 YAML） ---- */
 const LS_PREFIX = "ha-cn-map-card:";
 // 当前卡片版本（与 package.json、main.js console 串三处保持一致）
-const CARD_VERSION = "2.1.21";
+const CARD_VERSION = "2.3.0";
 // 默认策略翻向版本：该版本起 show_zones / show_zone_radius 默认改为 true。
 // 早于该版本写入的本地快照里，这两个键的 false 属旧默认遗留，升级后回退新默认，
 // 不再被旧 LS 覆盖；新版用户在抽屉里主动关掉的 false 才继续尊重。
@@ -57,10 +57,7 @@ const ZONE_DEFAULT_ON_VERSION = "2.0.2";
 const OFFLINE_STATES = new Set(["unavailable", "unknown"]);
 // 设置抽屉 / 快捷按钮可写回本地的键
 const RUNTIME_KEYS = [
-  "basemap",
   "theme_mode",
-  "tianditu_key",
-  "show_traffic",
   "hours_to_show",
   "show_zones",
   "show_zone_radius",
@@ -155,87 +152,47 @@ const ICONS = {
   alert: "M12,20A2,2 0 0,0 14,18A2,2 0 0,0 12,16A2,2 0 0,0 10,18A2,2 0 0,0 12,20M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M12,7A1,1 0 0,1 13,8V13A1,1 0 0,1 12,14A1,1 0 0,1 11,13V8A1,1 0 0,1 12,7Z",
 };
 
-/* ---- 底图源 ---- */
-const BASEMAPS = {
-  amap: {
-    name: "高德",
-    attribution: "© 高德地图 AutoNavi",
-    maxZoom: 18,
-    minZoom: 3, // z2 起为纯色占位瓦片，回退到 z3 平铺
-    needsShift: true, // 标记需 WGS84→GCJ02
-    layers: [
-      { template: (x, y, z) => `https://webrd0${(x % 4) + 1}.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=8&x=${x}&y=${y}&z=${z}` },
-    ],
-  },
-  "amap-satellite": {
-    name: "高德卫星",
-    attribution: "© 高德地图 AutoNavi",
-    maxZoom: 18,
-    minZoom: 3,
-    needsShift: true,
-    noFilter: true, // 卫星影像反色会变成"负片"，暗色模式也不套 filter
-    layers: [
-      { template: (x, y, z) => `https://webst0${(x % 4) + 1}.is.autonavi.com/appmaptile?style=6&x=${x}&y=${y}&z=${z}` },
-      { template: (x, y, z) => `https://webst0${(x % 4) + 1}.is.autonavi.com/appmaptile?style=8&x=${x}&y=${y}&z=${z}`, opacity: 0.9 },
-    ],
-  },
-  tianditu: {
-    name: "天地图",
-    attribution: "© 国家天地图",
-    maxZoom: 18,
-    minZoom: 3,
-    needsShift: false,
-    requireKey: true,
-    layers: [
-      { template: (x, y, z, tk) => `https://t${x % 8}.tianditu.gov.cn/DataServer?T=vec_w&x=${x}&y=${y}&l=${z}&tk=${tk}` },
-      { template: (x, y, z, tk) => `https://t${x % 8}.tianditu.gov.cn/DataServer?T=cva_w&x=${x}&y=${y}&l=${z}&tk=${tk}` },
-    ],
-  },
-  "tianditu-satellite": {
-    name: "天地图卫星",
-    attribution: "© 国家天地图",
-    maxZoom: 18,
-    minZoom: 3,
-    needsShift: false,
-    requireKey: true,
-    noFilter: true,
-    layers: [
-      { template: (x, y, z, tk) => `https://t${x % 8}.tianditu.gov.cn/DataServer?T=img_w&x=${x}&y=${y}&l=${z}&tk=${tk}` },
-      { template: (x, y, z, tk) => `https://t${x % 8}.tianditu.gov.cn/DataServer?T=cia_w&x=${x}&y=${y}&l=${z}&tk=${tk}` },
-    ],
-  },
-  traffic: {
-    name: "实时路况",
-    attribution: "© 高德路况",
-    maxZoom: 18,
-    minZoom: 3,
-    needsShift: false,
-    layers: [
-      { template: (x, y, z) =>
-          `https://tm.amap.com/trafficengine/mapabc/traffictile?v=1.0&t=1&x=${x}&y=${y}&z=${z}`,
-        opacity: 0.9 },
-    ],
-  },
-  osm: {
-    name: "OpenStreetMap",
-    attribution: "© OpenStreetMap",
-    maxZoom: 19,
-    minZoom: 2,
-    needsShift: false,
-    global: true,
-    layers: [{ template: (x, y, z) => `https://tile.openstreetmap.org/${z}/${x}/${y}.png` }],
-  },
-  esri: {
-    name: "Esri 全球影像",
-    attribution: "© Esri World Imagery",
-    maxZoom: 19,
-    minZoom: 2,
-    needsShift: false,
-    global: true,
-    noFilter: true,
-    layers: [{ template: (x, y, z) => `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${y}/${x}` }],
-  },
-};
+/* ---- 地图样式（MapLibre Style Spec）：用户配置的地图 URL → 可直接交给 MapLibre 的样式 ---- */
+function isTileTemplateUrl(u) {
+  return /\{z\}/i.test(u) && /\{x\}/i.test(u) && /\{y\}/i.test(u);
+}
+
+/* 接受两种写法：
+   1. MapLibre 样式地址（style.json URL，或直接是一段 style JSON 字符串）
+   2. XYZ 栅格瓦片模板，如 https://tile.example.com/{z}/{x}/{y}.png（自动包成最小 raster 样式）
+   返回：字符串 URL / 样式对象；无法识别时返回 null。 */
+function buildMapStyle(mapUrl) {
+  const u = String(mapUrl ?? "").trim();
+  if (!u) return null;
+  if (u.startsWith("{")) {
+    try {
+      const obj = JSON.parse(u);
+      return obj && typeof obj === "object" ? obj : null;
+    } catch {
+      return null;
+    }
+  }
+  if (isTileTemplateUrl(u)) {
+    // {s} 子域占位：MapLibre 的 raster source 不认 {s}，没有可用的轮询写法，直接交给 MapLibre 自行校验；
+    // 常见瓦片服务也支持省略 {s}。 {r} 同理保留原样。
+    return {
+      version: 8,
+      sources: {
+        "cmc-raster": {
+          type: "raster",
+          tiles: [u],
+          tileSize: 256,
+          minzoom: 0,
+          maxzoom: 22,
+        },
+      },
+      layers: [{ id: "cmc-raster", type: "raster", source: "cmc-raster" }],
+    };
+  }
+  // 其它：必须是 http(s) 或相对地址的样式 URL
+  if (/^https?:\/\//i.test(u) || /^\//.test(u) || /^\.\//.test(u)) return u;
+  return null;
+}
 
 /* ---- HTML 转义（列表项直接拼字符串，实体名可能带特殊字符） ---- */
 const escapeHtml = (v) =>
@@ -246,6 +203,6 @@ export {
   GCJ, LS_PREFIX, OFFLINE_STATES, RUNTIME_KEYS, LEGACY_FALSE_RESET_KEYS,
   CARD_VERSION, ZONE_DEFAULT_ON_VERSION, versionLess,
   storageKey, loadRuntime, saveRuntime,
-  CLUSTER_RADIUS_PX, CLUSTER_MAX_AVATAR, LAYOUT, VIEWPORT_H, ICONS, BASEMAPS,
-  escapeHtml, escapeAttr,
+  CLUSTER_RADIUS_PX, CLUSTER_MAX_AVATAR, LAYOUT, VIEWPORT_H, ICONS,
+  buildMapStyle, isTileTemplateUrl, escapeHtml, escapeAttr,
 };

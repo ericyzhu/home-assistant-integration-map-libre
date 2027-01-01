@@ -6,16 +6,6 @@
  * 变更时 fireEvent(card, "config-changed", { config })
  * ================================================================== */
 import { escapeHtml, escapeAttr } from "./shared.js";
-const BASEMAP_OPTIONS = [
-  { value: "auto", label: "自动（兼容旧配置，等同高德）" },
-  { value: "amap", label: "高德地图（默认，国内，免 Key）" },
-  { value: "amap-satellite", label: "高德卫星影像（国内）" },
-  { value: "tianditu", label: "天地图（国内，需 Key）" },
-  { value: "tianditu-satellite", label: "天地图卫星（国内，需 Key）" },
-  { value: "osm", label: "OpenStreetMap（全球）" },
-  { value: "esri", label: "Esri 全球影像" },
-];
-
 const ENTITY_FILTER = [
   { key: "person.", label: "人员 person" },
   { key: "device_tracker.", label: "设备追踪 device_tracker" },
@@ -122,11 +112,8 @@ class HaCnMapCardEditor extends HTMLElement {
         </div>
 
         <div class="row">
-          <label class="t">底图来源</label>
-          <select data-k="basemap">
-            ${BASEMAP_OPTIONS.map((o) => `<option value="${o.value}">${o.label}</option>`).join("")}
-          </select>
-          <div class="hint">默认高德（自动 GCJ-02 纠偏）；需要全球图可手动选 OSM 或 Esri；天地图需在 console.tianditu.gov.cn 申请免费 Key。</div>
+          <label class="t">地图 URL</label>
+          <div class="hint">地图 URL 由 Home Assistant 集成「中国地图（MapLibre）」的配置流程管理（设置 → 设备与服务 → 中国地图（MapLibre）→ 配置），不再写进卡片 YAML 或浏览器本地存储。</div>
         </div>
 
         <div class="row">
@@ -136,13 +123,7 @@ class HaCnMapCardEditor extends HTMLElement {
             <option value="light">始终浅色</option>
             <option value="dark">始终深色</option>
           </select>
-          <div class="hint">高德/天地图没有暗色瓦片，深色下用 CSS 滤镜近似；卫星影像不受影响。</div>
-        </div>
-
-        <div class="row" data-only="tianditu tianditu-satellite">
-          <label class="t">天地图 Key</label>
-          <input type="text" data-k="tianditu_key" placeholder="粘贴你的 tk">
-          <div class="hint">免费额度约 1 万次/天。Key 在前端可见，注意配额。</div>
+          <div class="hint">主题只影响卡片外壳明暗；浅色栅格底图可再打开上面的「深色模式反色底图」。</div>
         </div>
 
         <fieldset>
@@ -195,10 +176,6 @@ class HaCnMapCardEditor extends HTMLElement {
           <div class="row inline" style="margin-top:10px">
             <label class="t">首次自动缩放到所有标记</label>
             <label class="switch"><input type="checkbox" data-k="fit_entities"><span class="slider"></span></label>
-          </div>
-          <div class="row inline" style="margin-top:10px" data-only="amap amap-satellite">
-            <label class="t">实时路况（仅高德）</label>
-            <label class="switch"><input type="checkbox" data-k="show_traffic"><span class="slider"></span></label>
           </div>
         </fieldset>
 
@@ -270,7 +247,7 @@ class HaCnMapCardEditor extends HTMLElement {
 
     const sr = this.shadowRoot;
     sr.querySelectorAll("[data-k]").forEach((el) => {
-      const evt = el.type === "checkbox" || el.tagName === "SELECT" ? "change" : "input";
+      const evt = el.type === "checkbox" || el.tagName === "SELECT" || el.dataset.lazy !== undefined ? "change" : "input";
       el.addEventListener(evt, () => this._onChange(el));
     });
     sr.querySelector("[data-pickfilter]").addEventListener("change", () => this._refreshEntityPicker());
@@ -414,11 +391,6 @@ class HaCnMapCardEditor extends HTMLElement {
 
   _applyVisibility() {
     const sr = this.shadowRoot;
-    const bm = this._config.basemap || "amap";
-    sr.querySelectorAll("[data-only]").forEach((el) => {
-      const allow = el.dataset.only.split(" ");
-      el.style.display = allow.includes(bm) ? "" : "none";
-    });
     sr.querySelectorAll("[data-hide-when]").forEach((el) => {
       const k = el.dataset.hideWhen;
       el.style.display = this._config[k] ? "none" : "";
@@ -447,8 +419,6 @@ class HaCnMapCardEditor extends HTMLElement {
     if (h && !h.value) h.value = 360;
     const z = sr.querySelector('[data-k="default_zoom"]');
     if (z && !z.value) z.value = 12;
-    const bm = sr.querySelector('[data-k="basemap"]');
-    if (bm) bm.value = c.basemap || "amap";
     this._applyVisibility();
     this._refreshEntityPicker();
     this._renderEntities();

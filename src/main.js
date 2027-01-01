@@ -5,12 +5,12 @@
  * 发布产物 ha-cn-map-card.js 由 esbuild 把 src/ 打成单文件（`pnpm build`），
  * HA 的 Lovelace 资源只加载那一个文件。
  *
- * 零运行时依赖：内置轻量 XYZ 瓦片引擎（投影/平移/缩放/标记），不引 Leaflet。
- * 底图：amap（高德，免 Key，标记自动 GCJ-02 纠偏）| tianditu（需 Key，无偏移）
- *       | tianditu-satellite | osm
+ * 底图渲染：MapLibre GL JS（随卡片一起打包）。卡片不内置任何地图源，
+ * 地图 URL 由用户配置（MapLibre 样式地址或 XYZ 瓦片模板），首次添加时卡片上会弹出设置向导。
  *
  * 最小配置：
  *   type: custom:ha-cn-map-card
+ *   map_url: https://example.com/style.json
  *   entities:
  *     - person.me
  */
@@ -34,10 +34,10 @@ if (!window.customCards.some((entry) => entry && entry.type === "ha-cn-map-card"
   window.customCards.push({
     type: "ha-cn-map-card",
     name: "中国地图卡片",
-    description: "高德/天地图底图的 HA 地图卡片，免代理直连",
+    description: "基于 MapLibre 的 HA 地图卡片，地图 URL 可配置",
     preview: true,
-    documentationURL: "https://github.com/RockJesus/ha-map-cn#readme",
+    documentationURL: "https://github.com/ericyzhu/home-assistant-integration-map-cn#readme",
   });
 }
 
-console.info("%c ha-cn-map-card v2.1.21 ", "background:#e53935;color:#fff;padding:2px 4px;border-radius:3px 0 0 3px", "background:#424242;color:#fff;padding:2px 4px;border-radius:0 3px 3px 0");
+console.info("%c ha-cn-map-card v2.3.0 ", "background:#e53935;color:#fff;padding:2px 4px;border-radius:3px 0 0 3px", "background:#424242;color:#fff;padding:2px 4px;border-radius:0 3px 3px 0");

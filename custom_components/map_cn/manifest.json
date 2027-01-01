@@ -1,0 +1,13 @@
+{
+  "domain": "map_cn",
+  "name": "中国地图（MapLibre）",
+  "codeowners": ["@ericyzhu"],
+  "config_flow": true,
+  "dependencies": ["http", "frontend"],
+  "documentation": "https://github.com/ericyzhu/home-assistant-integration-map-cn",
+  "issue_tracker": "https://github.com/ericyzhu/home-assistant-integration-map-cn/issues",
+  "integration_type": "service",
+  "iot_class": "local_push",
+  "requirements": [],
+  "version": "2.3.0"
+}

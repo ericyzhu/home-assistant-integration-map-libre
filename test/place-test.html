@@ -24,6 +24,9 @@ const hass = {
   language: "zh-Hans",
   config: { latitude: 39.9042, longitude: 116.4074, time_zone: "Asia/Shanghai", version: "2026.11.2", unit_system: { length: "km" } },
   callWS: async (msg) => {
+    if (msg.type === "map_cn/get_config") {
+      return { map_url: '{"version":8,"sources":{},"layers":[]}', gcj02: true, invert_map: false };
+    }
     rec.push(msg);
     if (msg.type === "zone/create") {
       return { id: "company", name: msg.name, icon: msg.icon, latitude: msg.latitude, longitude: msg.longitude, radius: msg.radius, passive: false };
@@ -42,9 +45,9 @@ const hass = {
 };
 
 try {
-  await import("../ha-cn-map-card.js");
+  await import("../custom_components/map_cn/frontend/ha-cn-map-card.js");
   const el = document.createElement("ha-cn-map-card");
-  el.setConfig({ type: "custom:ha-cn-map-card", entities: ["person.a"], basemap: "amap", show_zones: true });
+  el.setConfig({ type: "custom:ha-cn-map-card", entities: ["person.a"], show_zones: true });
   document.getElementById("host").appendChild(el);
   el.hass = hass;
   await tick(250);
@@ -207,8 +210,7 @@ try {
   const r = map.getBoundingClientRect();
   const x = r.left + r.width / 2 + 60, y = r.top + r.height / 2 + 30;
   const raw = el._engine.latLngAt(x, y);
-  map.dispatchEvent(new PointerEvent("pointerdown", { pointerId: 1, clientX: x, clientY: y, bubbles: true, composed: true }));
-  map.dispatchEvent(new PointerEvent("pointerup", { pointerId: 1, clientX: x, clientY: y, bubbles: true }));
+  el._engine._onMapClick({ lngLat: raw });
   await tick(80);
   ok($("[data-place]").hidden === false, "轻点后弹出表单");
   ok(el._pickDraft && Math.abs(el._pickDraft.lat - raw.lat) > 1e-4, "高德底图坐标已反向纠偏（GCJ→WGS）",
@@ -250,8 +252,7 @@ try {
 
   // 再点地图：预览针跟着走，名称保持用户上次输入的不被覆盖
   const draftMarker = () => el._engine._markers.find((m) => m.entityId === "__pick_draft__");
-  map.dispatchEvent(new PointerEvent("pointerdown", { pointerId: 9, clientX: x + 80, clientY: y + 40, bubbles: true, composed: true }));
-  map.dispatchEvent(new PointerEvent("pointerup", { pointerId: 9, clientX: x + 80, clientY: y + 40, bubbles: true }));
+  el._engine._onMapClick({ lngLat: el._engine.latLngAt(x + 80, y + 40) });
   await tick(120);
   ok($("[data-place]").hidden === false && !!draftMarker(), "连续添加时再点地图会弹表单并显示预览针");
   const p2 = { ...el._pickDraft };
@@ -276,8 +277,7 @@ try {
   const zoneCreates = () => rec.filter((m) => m.type === "zone/create").length;
   const beforeHome = zoneCreates();
   $("[data-add-place]").click();
-  map.dispatchEvent(new PointerEvent("pointerdown", { pointerId: 11, clientX: x + 30, clientY: y + 90, bubbles: true, composed: true }));
-  map.dispatchEvent(new PointerEvent("pointerup", { pointerId: 11, clientX: x + 30, clientY: y + 90, bubbles: true }));
+  el._engine._onMapClick({ lngLat: el._engine.latLngAt(x + 30, y + 90) });
   await tick(120);
   $("[data-place-home]").checked = true;
   const homeTarget = { ...el._pickDraft };
@@ -293,10 +293,8 @@ try {
   // --- 取点模式下不触发双击放大 ---
   const z0 = el._engine.zoom;
   $("[data-add-place]").click();
-  map.dispatchEvent(new PointerEvent("pointerdown", { pointerId: 3, clientX: x, clientY: y, bubbles: true, composed: true }));
-  map.dispatchEvent(new PointerEvent("pointerup", { pointerId: 3, clientX: x, clientY: y, bubbles: true }));
-  map.dispatchEvent(new PointerEvent("pointerdown", { pointerId: 4, clientX: x, clientY: y, bubbles: true, composed: true }));
-  map.dispatchEvent(new PointerEvent("pointerup", { pointerId: 4, clientX: x, clientY: y, bubbles: true }));
+  el._engine._onMapClick({ lngLat: el._engine.latLngAt(x, y) });
+  el._engine._onMapClick({ lngLat: el._engine.latLngAt(x, y) });
   await tick(80);
   ok(el._engine.zoom === z0, "取点模式连点不放大（避免落点错位）", `zoom ${z0} -> ${el._engine.zoom}`);
 
@@ -304,8 +302,7 @@ try {
   // --- v2.0.9：预览针长按拖动 ---
   if (!el._picking) { $("[data-add-place]").click(); await tick(40); }
   ok(el._picking === true, "进入取点模式（拖动用例前置）");
-  map.dispatchEvent(new PointerEvent("pointerdown", { pointerId: 7, clientX: x, clientY: y, bubbles: true, composed: true }));
-  map.dispatchEvent(new PointerEvent("pointerup", { pointerId: 7, clientX: x, clientY: y, bubbles: true }));
+  el._engine._onMapClick({ lngLat: el._engine.latLngAt(x, y) });
   await tick(60);
   ok(!!draftMarker() && draftMarker().draggable === true, "预览针标记为可拖动");
   const beforeDrag = { ...(el._pickDraft || {}) };
@@ -437,8 +434,7 @@ try {
 
   // --- v2.1.1：取点吸附到人/设备 ---
   if (!el._picking) { $("[data-add-place]").click(); await tick(40); }
-  map.dispatchEvent(new PointerEvent("pointerdown", { pointerId: 21, clientX: x, clientY: y, bubbles: true, composed: true }));
-  map.dispatchEvent(new PointerEvent("pointerup", { pointerId: 21, clientX: x, clientY: y, bubbles: true }));
+  el._engine._onMapClick({ lngLat: el._engine.latLngAt(x, y) });
   await tick(80);
   const baseDraft = { ...el._pickDraft };
   states["person.c"] = { entity_id: "person.c", state: "home", attributes: { friendly_name: "小三", latitude: baseDraft.lat + 0.0005, longitude: baseDraft.lng + 0.0005 } };
@@ -487,8 +483,7 @@ try {
 
   // --- v2.1.2：吸附阈值可配 + 吸附状态在图上有反馈 ---
   if (!el._picking) { $("[data-add-place]").click(); await tick(40); }
-  map.dispatchEvent(new PointerEvent("pointerdown", { pointerId: 31, clientX: x, clientY: y, bubbles: true, composed: true }));
-  map.dispatchEvent(new PointerEvent("pointerup", { pointerId: 31, clientX: x, clientY: y, bubbles: true }));
+  el._engine._onMapClick({ lngLat: el._engine.latLngAt(x, y) });
   await tick(80);
   const base2 = { ...el._pickDraft };
   delete states["person.c"]; delete states["person.b"];   // 去掉前几轮留下的近距离目标，避免干扰吸附判定
@@ -508,8 +503,7 @@ try {
   states["person.e"] = { entity_id: "person.e", state: "home", attributes: { friendly_name: "小五", latitude: base2.lat + 0.00002, longitude: base2.lng + 0.00002 } };
   el.hass = hass;
   await tick(60);
-  map.dispatchEvent(new PointerEvent("pointerdown", { pointerId: 32, clientX: x, clientY: y, bubbles: true, composed: true }));
-  map.dispatchEvent(new PointerEvent("pointerup", { pointerId: 32, clientX: x, clientY: y, bubbles: true }));
+  el._engine._onMapClick({ lngLat: el._engine.latLngAt(x, y) });
   await tick(100);
   ok($("[data-place-snap]").hidden === false, "点击吸附后表单有提示", $("[data-place-snap]").textContent);
   const dmSnap = draftMarker();
@@ -531,16 +525,14 @@ try {
   el.hass = hass;
   await tick(60);
   if (!el._picking) { $("[data-add-place]").click(); await tick(40); }
-  map.dispatchEvent(new PointerEvent("pointerdown", { pointerId: 41, clientX: x, clientY: y, bubbles: true, composed: true }));
-  map.dispatchEvent(new PointerEvent("pointerup", { pointerId: 41, clientX: x, clientY: y, bubbles: true }));
+  el._engine._onMapClick({ lngLat: el._engine.latLngAt(x, y) });
   await tick(90);
   const base3 = { ...el._pickDraft };
   ok(!(el._engine._accCircles || []).some((c) => c.entityId === "__pick_snap_hl__"), "未吸附时没有高亮环");
   states["person.f"] = { entity_id: "person.f", state: "home", attributes: { friendly_name: "小六", latitude: base3.lat + 0.00002, longitude: base3.lng + 0.00002 } };
   el.hass = hass;
   await tick(60);
-  map.dispatchEvent(new PointerEvent("pointerdown", { pointerId: 42, clientX: x, clientY: y, bubbles: true, composed: true }));
-  map.dispatchEvent(new PointerEvent("pointerup", { pointerId: 42, clientX: x, clientY: y, bubbles: true }));
+  el._engine._onMapClick({ lngLat: el._engine.latLngAt(x, y) });
   await tick(120);
   const hl = (el._engine._accCircles || []).find((c) => c.entityId === "__pick_snap_hl__");
   ok(!!hl && hl.color === "#00a86b", "吸附后出现高亮环", hl ? `${hl.color} r=${Math.round(hl.radius)}` : "(无)");
@@ -725,9 +717,7 @@ try {
   ok(pickN === 0, "长按抬手不再当成轻点落点", String(pickN));
   // 短按仍然落点（长按后 500ms 内会吞掉误触，先等过去）
   await tick(600);
-  mapEl.dispatchEvent(new PointerEvent("pointerdown", { pointerId: 72, clientX: 320, clientY: 240, bubbles: true }));
-  await tick(120);
-  mapEl.dispatchEvent(new PointerEvent("pointerup", { pointerId: 72, clientX: 320, clientY: 240, bubbles: true }));
+  el._engine._onMapClick({ lngLat: el._engine.latLngAt(320, 240) });
   await tick(60);
   ok(pickN === 1 && lpN === 1, "短按照常落点", `pick=${pickN} lp=${lpN}`);
   el._engine.onPlaceLongPress = lpBak; el._engine.onPlacePick = pickBak;
@@ -814,7 +804,7 @@ try {
   ta.style.display = "block";
   ta.style.width = "100%";
   ta.style.height = "100%";
-  ta.setConfig({ type: "custom:ha-cn-map-card", entities: ["person.a"], basemap: "amap", show_zones: true });
+  ta.setConfig({ type: "custom:ha-cn-map-card", entities: ["person.a"], show_zones: true });
   twrap.appendChild(ta);
   ta.hass = hass;
   await tick(600);

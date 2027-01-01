@@ -3,9 +3,9 @@
 import {
   GCJ, OFFLINE_STATES, RUNTIME_KEYS, LEGACY_FALSE_RESET_KEYS, storageKey,
   loadRuntime, saveRuntime, CARD_VERSION, ZONE_DEFAULT_ON_VERSION, versionLess,
-  LAYOUT, ICONS, BASEMAPS, escapeHtml, escapeAttr,
+  LAYOUT, ICONS, buildMapStyle, escapeHtml, escapeAttr,
 } from "./shared.js";
-import { CnTileEngine } from "./engine.js";
+import { MapLibreEngine, MAPLIBRE_CSS } from "./engine.js";
 
 // 编辑器/选择器/卡片编辑包裹层标签：命中即处于编辑上下文，必须收敛为紧凑布局、退出 bleed。
 // `hui-card-options` 为 HA 2026.11 卡片编辑覆层包裹（panel 视图进编辑态时插入卡片父链）。
@@ -51,6 +51,12 @@ class HaCnMapCard extends HTMLElement {
     this._hiddenIds = null;   // 实体注册表里 hidden_by 非空的实体集合；null = 尚未拉取
     this._registryTried = false; // 注册表只拉一次，失败（权限/旧版本 HA）不重试
     this._onboardDismissed = false; // 新用户引导条本会话是否被手动关闭
+    this._mapConfig = undefined;   // 集成 config entry 的地图配置：undefined=读取中，null=未配置/集成缺失，对象={map_url,gcj02,invert_map}
+    this._mapConfigErr = "";       // "" | "not_configured" | "integration_missing"
+    this._mapConfigPending = false;
+    this._cfgUnsub = null;         // 配置变更事件订阅取消函数
+    this._cfgSubPromise = null;
+    this._mapError = "";           // 最近一次地图样式加载错误
     this._homeAutoSynced = false;   // 首次自动定位写回 zone.home 本会话是否已执行
     // 官方交互：首次点标记 = 聚焦飞行 + 选中；设 false 恢复"直接弹 more-info"
     this._focusOnMarkerClick = true;
@@ -127,13 +133,8 @@ class HaCnMapCard extends HTMLElement {
     if (c.scale_ruler !== undefined && c.show_scale === undefined) c.show_scale = !!c.scale_ruler;
     // map_style: auto|light|dark 映射主题；streets|satellite 映射底图
     const ms = typeof c.map_style === "string" ? c.map_style.trim().toLowerCase() : "";
-    if (ms) {
-      if (c.theme_mode === undefined && (ms === "auto" || ms === "light" || ms === "dark")) c.theme_mode = ms;
-      if (c.basemap === undefined) {
-        if (ms === "satellite") c.basemap = "amap-satellite";
-        else if (ms === "streets") c.basemap = "amap";
-        // auto/light/dark 只映射主题，不强制底图，保留默认 auto 按位置选图
-      }
+    if (ms && c.theme_mode === undefined && (ms === "auto" || ms === "light" || ms === "dark")) {
+      c.theme_mode = ms;
     }
     // dark_mode: true/false → 主题
     if (c.dark_mode !== undefined && c.theme_mode === undefined) c.theme_mode = c.dark_mode ? "dark" : "light";
@@ -146,13 +147,10 @@ class HaCnMapCard extends HTMLElement {
     // height 是否由用户显式给出：未给时在可拉伸容器（sections/grid/panel）里填 100%，列布局才走兜底高
     this._heightExplicit = config.height !== undefined && config.height !== null && config.height !== "";
     this._config = {
-      basemap: "amap",           // amap（默认高德）| amap-satellite | tianditu | tianditu-satellite | osm | esri；auto 为兼容旧配置的别名，等同高德
-      tianditu_key: "",
       default_zoom: 12,
       hours_to_show: 0,          // >0 时绘制轨迹线
       track_width: 3,
       track_opacity: 0.85,
-      show_traffic: false,       // 高德实时路况叠加
       show_all: true,            // 全部可定位实体（对齐官方地图卡：默认全显示）
       show_zones: true,          // 默认显示区域（家）
       hidden_entities: [],       // 设置里逐个取消勾选的实体（永远不上图）
@@ -185,10 +183,6 @@ class HaCnMapCard extends HTMLElement {
     this._lsKey = storageKey(config);
     if (config.persist !== false) this._applyRuntime(loadRuntime(this._lsKey));
 
-    if (BASEMAPS[this._config.basemap]?.requireKey && !this._config.tianditu_key) {
-      console.warn("[ha-cn-map-card] 天地图需要 tianditu_key，已回退到高德");
-      this._config.basemap = "amap";
-    }
     this._render();
   }
 
@@ -205,12 +199,9 @@ class HaCnMapCard extends HTMLElement {
     }
     // 编辑模式切换时立即重算布局 + 退出 bleed（position:fixed 元素不会因 HA 顶栏出现而触发 ResizeObserver）
     this._syncEditContext(prevEditCtx);
-    if (this._engine) {
-      // auto 模式：hass 坐标到达后境内外判定可能变化，底图/纠偏要跟着重建
-      const resolved = this._resolvedBasemap();
-      if (resolved !== this._renderedBasemap) this._render();
-      else this._update();
-    }
+    if (this._engine) this._update();
+    // 地图 URL 来自 HA 集成（config entry），每次拿到 hass 时确保已订阅/已读取
+    this._ensureMapConfig();
     // 用户在 HA 设置里隐藏的实体不该出现在地图上（官方 hui-map-card 同样查注册表）。
     // 注册表是一次异步请求，回来自动触发一次重绘
     this._ensureEntityRegistry();
@@ -420,7 +411,7 @@ class HaCnMapCard extends HTMLElement {
     host.innerHTML = `
       <div class="cmc-preview-badge">
         <svg viewBox="0 0 24 24" fill="currentColor"><path d="${ICONS.focus}"/></svg>
-        <div class="cmc-pb-title">中国地图</div>
+        <div class="cmc-pb-title">MapLibre 地图</div>
       </div>`;
   }
 
@@ -432,8 +423,7 @@ class HaCnMapCard extends HTMLElement {
     const eng = this._engine;
     if (eng) {
       eng.setReadOnly(true);
-      // 预览不挂瓦片源、不渲染底图：清掉瓦片层与标记/轨迹，容器换成静态占位，避免残留位图占内存
-      eng.removeTileSets();
+      // 预览不渲染底图：清空标记/轨迹，容器换成静态占位，避免残留位图占内存
       eng.setMarkers([], { cluster: false });
       eng.setAccuracyCircles([]);
       eng.clearPaths();
@@ -594,12 +584,76 @@ class HaCnMapCard extends HTMLElement {
     return this._homeWgs84() || this._trackingPoint() || null;
   }
 
-  /* 默认高德；auto 为兼容旧配置的别名，等同高德。OSM / Esri 仅在用户手动指定时作为全球图源使用 */
-  _resolvedBasemap() {
-    const cfg = this._config || {};
-    const bm = cfg.basemap || "amap";
-    if (bm !== "auto") return BASEMAPS[bm] ? bm : "amap";
-    return "amap";
+  /* 地图 URL：来自集成 config entry，必须是可被 MapLibre 使用的样式地址或 XYZ 瓦片模板 */
+  _mapUrl() {
+    const u = String(this._mapConfig?.map_url || "").trim();
+    return buildMapStyle(u) ? u : "";
+  }
+
+  /* ---- 地图配置：来自 HA 集成（config entry），不走浏览器 localStorage ---- */
+  _mapConfigSig() {
+    return JSON.stringify({ c: this._mapConfig ?? null, e: this._mapConfigErr || "" });
+  }
+
+  _ensureMapConfig() {
+    if (this._isPreviewCard()) return;
+    this._subscribeMapConfig();
+    if (this._mapConfig === undefined && !this._mapConfigPending) this._loadMapConfig();
+  }
+
+  _subscribeMapConfig() {
+    const conn = this._hass?.connection;
+    if (this._cfgUnsub || this._cfgSubPromise || !conn?.subscribeEvents) return;
+    this._cfgSubPromise = Promise.resolve()
+      .then(() => conn.subscribeEvents(() => { this._loadMapConfig(); }, "map_cn_config_changed"))
+      .then((unsub) => { this._cfgUnsub = typeof unsub === "function" ? unsub : null; })
+      .catch(() => {})
+      .finally(() => { this._cfgSubPromise = null; });
+  }
+
+  async _loadMapConfig() {
+    const hass = this._hass;
+    if (!hass?.callWS || this._mapConfigPending) return;
+    this._mapConfigPending = true;
+    const before = this._mapConfigSig();
+    let next = null;
+    let err = "";
+    try {
+      const res = await hass.callWS({ type: "map_cn/get_config" });
+      if (res && typeof res === "object" && res.map_url) next = res;
+      else err = "not_configured";
+    } catch {
+      next = null;
+      err = "integration_missing";
+    }
+    this._mapConfigPending = false;
+    this._mapConfig = next;
+    this._mapConfigErr = err;
+    if (this._mapConfigSig() !== before) {
+      this._mapError = "";
+      this._didFit = false;
+      this._render();
+      if (this._hass) this._update();
+    }
+  }
+
+  _openIntegrations() {
+    try {
+      window.history.pushState(null, "", "/config/integrations/dashboard");
+      window.dispatchEvent(new CustomEvent("location-changed", { bubbles: true, composed: true }));
+    } catch {
+      try { window.location.href = "/config/integrations/dashboard"; } catch { /* noop */ }
+    }
+  }
+
+  /* 显示/隐藏底图加载错误条 */
+  _showMapError(text) {
+    this._mapError = String(text || "");
+    const el = this.shadowRoot?.querySelector("[data-map-err]");
+    if (!el) return;
+    const msg = el.querySelector("[data-map-err-msg]");
+    if (msg) msg.textContent = this._mapError ? `地图加载失败：${this._mapError}` : "";
+    el.hidden = !this._mapError;
   }
 
   /* 重置焦点：跳回 home 区域中心 + default_zoom，并暂停自动适配，避免下一帧又被 fit 走 */
@@ -691,10 +745,31 @@ class HaCnMapCard extends HTMLElement {
           sel: this._engine._selectedEntity || null, // 重建后要恢复选中光环，否则详情页"选中却无光环"
         }
       : null;
+    // 旧引擎持有 WebGL 上下文 / ResizeObserver，重建 DOM 前先释放
+    this._engine?.destroy?.();
     const cfg = this._config;
-    const resolvedKey = this._resolvedBasemap();
-    this._renderedBasemap = resolvedKey;
-    const base = BASEMAPS[resolvedKey] || BASEMAPS.amap;
+    const mapUrl = this._mapUrl();
+    const mapCfg = this._mapConfig;
+    const rawMapUrl = String(mapCfg?.map_url || "").trim();
+    const gcj = !!mapCfg?.gcj02;
+    const invertMap = !!mapCfg?.invert_map;
+    const previewCard = this._isPreviewCard();
+    const setupOpen = !previewCard && !mapUrl;
+    const mapCfgLoading = mapCfg === undefined && !this._mapConfigErr;
+    let setupTitle = "正在读取地图配置…";
+    let setupMsg = "正在从 Home Assistant 集成「中国地图（MapLibre）」读取地图 URL…";
+    if (!mapCfgLoading) {
+      if (this._mapConfigErr === "integration_missing") {
+        setupTitle = "需要先安装「中国地图（MapLibre）」集成";
+        setupMsg = "地图 URL 由 Home Assistant 集成（config entry）统一管理，不再保存到浏览器。请在 HACS 安装本集成并重启 Home Assistant，然后到 设置 → 设备与服务 → 添加集成 → 选择「中国地图（MapLibre）」，在配置流程里填写地图 URL。";
+      } else if (rawMapUrl && !mapUrl) {
+        setupTitle = "地图 URL 无效";
+        setupMsg = "集成里配置的地图 URL 无效。请打开「中国地图（MapLibre）」集成的「配置」，改为 MapLibre style.json 地址或包含 {z}/{x}/{y} 的瓦片模板地址。";
+      } else {
+        setupTitle = "还没有设置地图 URL";
+        setupMsg = "请到 设置 → 设备与服务 → 添加集成 → 选择「中国地图（MapLibre）」，在配置流程里填写地图 URL。地址保存在集成配置（config entry）里，所有浏览器、手机共用，不再写入本浏览器。";
+      }
+    }
     const layout = this._layout = this._resolveLayout();
     const isFull = layout === LAYOUT.FULL;
     // 工具栏统一放右缘（对齐官方地图 UX；小卡片/手机窄屏不再换到左缘）
@@ -739,6 +814,7 @@ class HaCnMapCard extends HTMLElement {
 
     this.classList.toggle("cmc-preview", this._inEditContext());
     this.shadowRoot.innerHTML = `
+      <style>${MAPLIBRE_CSS}</style>
       <style>
         :host {
           display:block;
@@ -814,12 +890,53 @@ class HaCnMapCard extends HTMLElement {
         }
         .cmc-preview-badge svg { width:40px; height:40px; opacity:.55; }
         .cmc-preview-badge .cmc-pb-title { font-size:13px; font-weight:500; opacity:.8; }
-        /* ---- 暗色底图：高德/天地图没有暗色瓦片，用 CSS filter 近似（官方矢量图是双配色，
-           栅格图只能这么来）。卫星影像与路况叠加带 .cmc-nofilter，不参与反色 ---- */
-        .cmc-card.is-dark .cmc-layer:not(.cmc-nofilter) {
+        /* ---- MapLibre 画布容器（底层）与 DOM 覆盖层 ---- */
+        .cmc-gl { position:absolute !important; inset:0 !important; z-index:0; }
+        .cmc-gl.maplibregl-map { font:inherit; }
+        .cmc-gl .maplibregl-canvas { outline:none; }
+        /* ---- 暗色底图反色（可选，默认关闭；浅色栅格图源在深色主题下可打开） ---- */
+        .cmc-card.is-dark.cmc-invert-map .cmc-gl .maplibregl-canvas {
           filter: invert(1) hue-rotate(180deg) brightness(.88) contrast(.92) saturate(.75);
         }
+        /* 地图 URL 设置向导显示时隐藏地图控件/面板 */
+        .cmc-card.is-setup .cmc-ctrl,
+        .cmc-card.is-setup .cmc-scale,
+        .cmc-card.is-setup .cmc-onboard,
+        .cmc-card.is-setup .cmc-panel,
+        .cmc-card.is-setup .cmc-panel-btn { display:none !important; }
         .cmc-map:active { cursor:grabbing; }
+        /* ---- 地图 URL 设置向导 ---- */
+        .cmc-setup {
+          position:absolute; inset:0; z-index:45; display:flex; align-items:center; justify-content:center;
+          padding:16px; background:var(--cmc-surface); overflow:auto;
+        }
+        .cmc-setup[hidden] { display:none; }
+        .cmc-setup-b { width:min(460px,100%); display:flex; flex-direction:column; gap:12px; color:var(--cmc-text); }
+        .cmc-setup-h { font-size:17px; font-weight:600; display:flex; align-items:center; gap:8px; }
+        .cmc-setup-h svg { width:22px; height:22px; fill:var(--primary-color,#03a9f4); }
+        .cmc-setup-p { font-size:13px; line-height:1.55; color:var(--cmc-sub); margin:0; }
+        .cmc-setup-actions { display:flex; justify-content:flex-end; gap:8px; }
+        .cmc-setup-actions button {
+          padding:8px 16px; border-radius:8px; font:inherit; font-size:13.5px; cursor:pointer;
+          border:1px solid var(--cmc-divider); background:transparent; color:var(--cmc-text);
+        }
+        .cmc-setup-actions .cmc-setup-ok {
+          border-color:transparent; background:var(--primary-color,#03a9f4); color:#fff;
+        }
+        /* ---- 底图加载失败提示条 ---- */
+        .cmc-map-err {
+          position:absolute; top:12px; left:50%; transform:translateX(-50%); z-index:22;
+          display:flex; align-items:center; gap:8px; max-width:calc(100% - 24px);
+          padding:8px 10px 8px 12px; border-radius:10px; font-size:12.5px;
+          background:var(--cmc-surface); color:var(--cmc-text);
+          box-shadow:var(--cmc-shadow); border:1px solid var(--cmc-divider);
+        }
+        .cmc-map-err[hidden] { display:none; }
+        .cmc-map-err span { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+        .cmc-map-err button {
+          flex:none; border:1px solid var(--cmc-divider); background:var(--cmc-fill); color:var(--cmc-text);
+          border-radius:6px; padding:4px 9px; font:inherit; font-size:12px; cursor:pointer;
+        }
         .cmc-title {
           position:absolute; top:0; left:0; right:0; height:44px; z-index:12;
           display:flex; align-items:center; padding:0 16px; font-weight:500;
@@ -1295,10 +1412,27 @@ class HaCnMapCard extends HTMLElement {
           color:var(--text-primary-color,#fff); background:var(--primary-color,#03a9f4); border-color:transparent;
         }
       </style>
-      <div class="cmc-card${rtl ? " is-rtl" : ""}">
+      <div class="cmc-card${rtl ? " is-rtl" : ""}${invertMap ? " cmc-invert-map" : ""}${setupOpen ? " is-setup" : ""}">
         <div class="cmc-tip" hidden></div>
         ${titleHtml}
         <div class="cmc-map"></div>
+
+        <div class="cmc-map-err" data-map-err hidden>
+          <span data-map-err-msg></span>
+          <button type="button" data-map-edit-url>修改 URL</button>
+          <button type="button" data-map-retry>重试</button>
+        </div>
+
+        <div class="cmc-setup" data-setup ${setupOpen ? "" : "hidden"}>
+          <div class="cmc-setup-b" role="dialog" aria-label="地图配置">
+            <div class="cmc-setup-h"><svg viewBox="0 0 24 24"><path d="${ICONS.cog}"/></svg>${escapeHtml(setupTitle)}</div>
+            <p class="cmc-setup-p">${escapeHtml(setupMsg)}</p>
+            ${setupOpen && !mapCfgLoading ? `<div class="cmc-setup-actions">
+              <button type="button" data-map-config-refresh>重新读取配置</button>
+              <button type="button" class="cmc-setup-ok" data-open-integration>前往集成设置</button>
+            </div>` : ""}
+          </div>
+        </div>
 
         <div class="cmc-onboard" data-onboard hidden>
           <div class="cmc-onboard-tx">
@@ -1455,26 +1589,16 @@ class HaCnMapCard extends HTMLElement {
               </button>
             </div>
             <div class="cmc-set-b">
-              <label>底图
-                <select data-d="basemap">
-                  <option value="auto">自动（兼容旧配置，等同高德）</option>
-                  <option value="amap">高德地图（默认，国内）</option>
-                  <option value="amap-satellite">高德卫星（国内）</option>
-                  <option value="tianditu">天地图（国内，需 Key）</option>
-                  <option value="tianditu-satellite">天地图卫星（国内，需 Key）</option>
-                  <option value="osm">OpenStreetMap（全球）</option>
-                  <option value="esri">Esri 全球影像</option>
-                </select>
+              <label>地图 URL（由集成配置管理）
+                <span class="cmc-set-hint" data-map-url-info>—</span>
               </label>
+              <button type="button" class="cmc-set-btn" data-open-integration>打开集成配置（修改地图 URL）</button>
               <label>主题
                 <select data-d="theme_mode">
                   <option value="auto">跟随 Home Assistant</option>
                   <option value="light">始终浅色</option>
                   <option value="dark">始终深色</option>
                 </select>
-              </label>
-              <label data-d-row="tianditu tianditu-satellite">天地图 Key
-                <input type="text" data-d="tianditu_key" placeholder="粘贴 tk">
               </label>
               <label class="chk"><span>标记聚合</span><input type="checkbox" data-d="show_cluster"></label>
               <label class="chk"><span>显示名称</span><input type="checkbox" data-d="show_labels"></label>
@@ -1488,7 +1612,6 @@ class HaCnMapCard extends HTMLElement {
               <label class="chk"><span>标记显示状态</span><input type="checkbox" data-d="show_status"></label>
               <label class="chk"><span>GPS 精度圈</span><input type="checkbox" data-d="show_accuracy"></label>
               <label class="chk"><span>跳过已隐藏实体</span><input type="checkbox" data-d="respect_hidden"></label>
-              <label class="chk"><span>实时路况（仅高德）</span><input type="checkbox" data-d="show_traffic"></label>
               <label class="chk"><span>显示比例尺</span><input type="checkbox" data-d="show_scale"></label>
               <label>轨迹时长
                 <select data-d="hours_to_show">
@@ -1553,69 +1676,68 @@ class HaCnMapCard extends HTMLElement {
     this._applyBleed(this._wantBleed(), true);
 
     const mapEl = this.shadowRoot.querySelector(".cmc-map");
-    const previewCard = this._isPreviewCard();
-    // 引擎是纯 DOM 瓦片（无 WebGL、无 WS）。只有真实卡片挂瓦片源；预览缩略卡不挂底图、
-    // 不拉瓦片位图，只用纯 CSS 静态占位，避免选择器网格里多张缩略图并发加载瓦片把移动端
-    // WebView 内存顶高（App 添加卡片时崩溃）。
-    this._engine = new CnTileEngine(mapEl);
+    // 引擎是 MapLibre 画布 + 轻量 DOM 覆盖层（标记/轨迹/聚合）。预览缩略卡不建底图，
+    // 只用纯 CSS 静态占位，避免选择器网格里多张缩略图并发加载瓦片把移动端 WebView 内存顶高。
+    this._engine = new MapLibreEngine(mapEl);
     this._engine.scaleEl = this.shadowRoot.querySelector(".cmc-scale");
     if (previewCard) {
       this._engine.setReadOnly(true);
       this._fillPreviewPlaceholder(mapEl);
     } else {
-      this._engine.removeTileSets();
-      base.layers.forEach((l, i) => {
-        // 国内图源（高德/天地图）在境外取不到瓦片时，回退到全球 OSM 同层瓦片，避免整图空白
-        const fbTpl = base.global ? null : BASEMAPS.osm.layers[0].template;
-        this._engine.addTileSet({
-          url: (x, y, z) => l.template(x, y, z, cfg.tianditu_key),
-          fallbackUrl: fbTpl ? (x, y, z) => fbTpl(x, y, z) : null,
-          maxZoom: base.maxZoom,
-          minZoom: base.minZoom ?? 3,
-          opacity: l.opacity ?? 1,
-          zIndex: i + 1,
-          nofilter: !!base.noFilter,
-        });
-      });
-      this._engine.attribution.textContent = base.attribution;
-    this._homeLocked = true; // 默认锁定，防止误触拖动
-    this._engine._homeLocked = true;
-    this._engine.onTrackHover = (info) => this._showTrackTip(info);
-    // 取点：底图坐标系 → WGS84 后回填表单（与拖动家标记同一套 GCJ 纠偏）
-    this._engine.onPlacePick = (p) => this._onPlacePick(p);
-    this._engine.onPlaceLongPress = (p) => this._onPlaceLongPress(p);
-    this._engine.addEventListener("marker-click", (e) => {
-      const id = e.detail.entityId;
-      if (this._picking) return; // 取点模式下点标记不弹详情，免得误触
-      const ent = this._hass?.states?.[id];
-      if (!ent || !this._hass) return;
-      // 官方交互：第一次点击=聚焦飞行+选中（打开最近活动详情），第二次点同一标记才打开 more-info
-      if (this._focusOnMarkerClick) {
-        const wasSelected = this._engine._selectedEntity === id;
-        if (wasSelected) {
-          this._openMoreInfo(id);
+      this._basemapShift = gcj;
+      this._homeLocked = true; // 默认锁定，防止误触拖动
+      this._engine._homeLocked = true;
+      this._engine.onTrackHover = (info) => this._showTrackTip(info);
+      // 取点：底图坐标系 → WGS84 后回填表单（与拖动家标记同一套 GCJ 纠偏）
+      this._engine.onPlacePick = (p) => this._onPlacePick(p);
+      this._engine.onPlaceLongPress = (p) => this._onPlaceLongPress(p);
+      this._engine.addEventListener("marker-click", (e) => {
+        const id = e.detail.entityId;
+        if (this._picking) return; // 取点模式下点标记不弹详情，免得误触
+        const ent = this._hass?.states?.[id];
+        if (!ent || !this._hass) return;
+        // 官方交互：第一次点击=聚焦飞行+选中（打开最近活动详情），第二次点同一标记才打开 more-info
+        if (this._focusOnMarkerClick) {
+          const wasSelected = this._engine._selectedEntity === id;
+          if (wasSelected) {
+            this._openMoreInfo(id);
+          } else {
+            this.focusEntity(id);
+          }
         } else {
-          this.focusEntity(id);
+          this._openMoreInfo(id);
         }
-      } else {
-        this._openMoreInfo(id);
+      });
+      // 点空白处/Esc 取消选中时：详情页退回列表（官方行为），同时把地址栏里的 entity_id 清掉
+      // 家的图标/半径圈拖动：拖动中只改内存并回填设置，松手才落盘（避免每帧写 localStorage）
+      this._engine.addEventListener("marker-drag", (e) => {
+        const d = e.detail;
+        if (d && d.entityId === DRAFT_ID) this._onDraftDrag(d);
+        else this._onHomeDrag(d);
+      });
+      this._engine.addEventListener("circle-radius", (e) => this._onHomeRadius(e.detail));
+      this._engine.addEventListener("selection-cleared", () => {
+        this._writeSelection(null);
+        if (this._panelView === "detail") {
+          this._setPanelView?.("list");
+          this._renderList();
+        }
+      });
+      // 底图样式加载失败/成功：顶部错误条 + 可改 URL / 重试
+      this._engine.addEventListener("style-error", (e) => this._showMapError(e.detail?.message || "地图样式加载失败"));
+      this._engine.addEventListener("style-loaded", () => this._showMapError(""));
+      // 重建后保住旧视野：先写进引擎再初始化 MapLibre（初始镜头直接落在旧位置）
+      if (prevView) {
+        this._engine.center = { ...prevView.c };
+        this._engine.zoom = prevView.z;
+        this._engine._userMoved = prevView.moved;
       }
-    });
-    // 点空白处/Esc 取消选中时：详情页退回列表（官方行为），同时把地址栏里的 entity_id 清掉
-    // 家的图标/半径圈拖动：拖动中只改内存并回填设置，松手才落盘（避免每帧写 localStorage）
-    this._engine.addEventListener("marker-drag", (e) => {
-      const d = e.detail;
-      if (d && d.entityId === DRAFT_ID) this._onDraftDrag(d);
-      else this._onHomeDrag(d);
-    });
-    this._engine.addEventListener("circle-radius", (e) => this._onHomeRadius(e.detail));
-    this._engine.addEventListener("selection-cleared", () => {
-      this._writeSelection(null);
-      if (this._panelView === "detail") {
-        this._setPanelView?.("list");
-        this._renderList();
+      if (mapUrl) {
+        this._engine.initMap(mapUrl);
+        if (prevView?.sel && this._hass?.states?.[prevView.sel]) {
+          this._engine.setSelected(prevView.sel);
+        }
       }
-    });
     }
     // 卡片里的按钮默认是 type=submit 语义，放在宿主表单/链接里会触发跳转
     this.shadowRoot.querySelectorAll("button").forEach((btn) => btn.setAttribute("type", "button"));
@@ -1902,31 +2024,6 @@ class HaCnMapCard extends HTMLElement {
       });
     }
 
-    // 路况快捷开关
-    const trafficBtn = this.shadowRoot.querySelector("[data-traffic]");
-    if (trafficBtn) {
-      trafficBtn.setAttribute(
-        "aria-pressed",
-        String(!!(cfg.show_traffic && String(cfg.basemap).startsWith("amap")))
-      );
-    }
-    trafficBtn?.addEventListener("click", (e) => {
-      e.stopPropagation();
-      const next = !this._config.show_traffic;
-      this._config = { ...this._config, show_traffic: next };
-      this._saveRuntime();
-      trafficBtn.setAttribute("aria-pressed", String(next && String(this._config.basemap).startsWith("amap")));
-      // 路况是叠加层，不必重建整个卡片
-      const traffic = BASEMAPS.traffic;
-      const want = next && String(this._config.basemap).startsWith("amap");
-      this._engine.setOverlay(
-        "traffic",
-        want ? { maxZoom: traffic.maxZoom, minZoom: traffic.minZoom ?? 3, layers: traffic.layers.map((l) => ({ template: l.template, opacity: l.opacity })) } : null
-      );
-      this._syncDrawer();
-      this._persistConfig(this._config);
-    });
-
     // 重置焦点：回到「家」的位置与默认缩放（区别于「显示全部」的全实体适配）
     this.shadowRoot.querySelector("[data-reset-focus]")?.addEventListener("click", (e) => {
       e.stopPropagation();
@@ -2033,40 +2130,44 @@ class HaCnMapCard extends HTMLElement {
         if (this._engine) this._engine._homeLocked = this._homeLocked;
       });
     }
+    // ---- 地图配置（来自集成 config entry）----
+    this.shadowRoot.querySelectorAll("[data-open-integration]").forEach((btn) => {
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        this._openIntegrations();
+      });
+    });
+    this.shadowRoot.querySelectorAll("[data-map-config-refresh]").forEach((btn) => {
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        this._loadMapConfig();
+      });
+    });
+    this.shadowRoot.querySelector("[data-map-edit-url]")?.addEventListener("click", (e) => {
+      e.stopPropagation();
+      this._openIntegrations();
+    });
+    this.shadowRoot.querySelector("[data-map-retry]")?.addEventListener("click", (e) => {
+      e.stopPropagation();
+      this._showMapError("");
+      this._render();
+      if (this._hass) this._update();
+    });
     // 全屏时点地图空白处不收起面板（官方行为），只在面板外点按才收起
     document.addEventListener("fullscreenchange", this._onFsChange = () => {
       if (document.fullscreenElement === this) this._engine?.render();
     });
 
     if (!previewCard) {
-      // 实时路况：仅高德底图支持（路况瓦片与底图同属 GCJ-02 坐标系）
-      const traffic = BASEMAPS.traffic;
-      const wantTraffic = !!cfg.show_traffic && String(cfg.basemap).startsWith("amap");
-      this._engine.setOverlay(
-        "traffic",
-        wantTraffic
-          ? { maxZoom: traffic.maxZoom, minZoom: traffic.minZoom ?? 3, layers: traffic.layers.map((l) => ({ template: l.template, opacity: l.opacity })) }
-          : null
-      );
-
-      this._basemapShift = base.needsShift;
+      this._basemapShift = gcj;
       // 主题：重建 DOM 后要把暗色类补回来（_render 会换掉整个 shadowRoot）
       this._dark = this._resolveDark();
       this.shadowRoot.querySelector(".cmc-card")?.classList.toggle("is-dark", !!this._dark);
-      if (prevView) {
-        this._engine.center = prevView.c;
-        this._engine.zoom = prevView.z;
-        this._engine._userMoved = prevView.moved;
-        if (prevView.sel && this._hass?.states?.[prevView.sel]) {
-          this._engine.setSelected(prevView.sel);
-        }
-      }
       if (this._hass) this._update(); else this._engine.render();
-      // 必须补一帧：_didFit 已为 true 时 _update 走不到 render()，
-      // 换底图后地图会是一片空白（v1.0.3 修）
+      // 必须补一帧：_didFit 已为 true 时 _update 走不到 render()
       this._engine.render();
     } else {
-      this._basemapShift = base.needsShift;
+      this._basemapShift = gcj;
       this._dark = this._resolveDark();
       this.shadowRoot.querySelector(".cmc-card")?.classList.toggle("is-dark", !!this._dark);
     }
@@ -2937,10 +3038,6 @@ class HaCnMapCard extends HTMLElement {
       else if (k === "label_mode") el.value = c[k] || "name";
       else el.value = c[k] === undefined ? "" : c[k];
     });
-    const bm = c.basemap || "amap";
-    d.querySelectorAll("[data-d-row]").forEach((el) => {
-      el.style.display = el.dataset.dRow.split(" ").includes(bm) ? "" : "none";
-    });
     // 家的坐标/半径留空时，用当前有效家坐标做占位提示（不写进配置）
     const homePt = this._homeWgs84();
     const homeZone = this._hass?.states?.["zone.home"]?.attributes || {};
@@ -2951,6 +3048,16 @@ class HaCnMapCard extends HTMLElement {
     ph("home_lat", homePt ? homePt.lat.toFixed(6) : "");
     ph("home_lng", homePt ? homePt.lng.toFixed(6) : "");
     ph("home_radius", typeof homeZone.radius === "number" ? homeZone.radius : "");
+    const urlInfo = d.querySelector("[data-map-url-info]");
+    if (urlInfo) {
+      const u = this._mapUrl();
+      const extras = [];
+      if (this._mapConfig?.gcj02) extras.push("GCJ-02 纠偏");
+      if (this._mapConfig?.invert_map) extras.push("深色反色");
+      urlInfo.textContent = u
+        ? `${u}${extras.length ? "（" + extras.join("、") + "）" : ""}`
+        : (this._mapConfig === undefined ? "读取中…" : (this._mapConfigErr === "integration_missing" ? "未安装集成" : "未配置（请到集成里设置）"));
+    }
     this._renderEntityPicker();
   }
 
@@ -3214,7 +3321,7 @@ class HaCnMapCard extends HTMLElement {
     // 注意：_render() 会把 shadow DOM 整个换掉，而此刻事件还在往当前元素冒泡，
     // 直接重建会让监听器执行到一半节点就没了。放到微任务里再重建。
     // theme_mode 也要重建：暗色类是挂在 .cmc-card 上的，_update 不会改它
-    const rebuild = ["basemap", "theme_mode", "tianditu_key", "show_traffic", "hours_to_show", "height"].includes(k);
+    const rebuild = ["theme_mode", "hours_to_show", "height"].includes(k);
     if (rebuild) {
       Promise.resolve().then(() => {
         this._render();
@@ -3252,6 +3359,8 @@ class HaCnMapCard extends HTMLElement {
     if (this._mq && this._onMq) { this._mq.removeEventListener?.("change", this._onMq); this._mq = null; this._onMq = null; }
     if (this._editObserver) { this._editObserver.disconnect(); this._editObserver = null; }
     this._detachOrientation();
+    if (this._cfgUnsub) { try { this._cfgUnsub(); } catch { /* noop */ } this._cfgUnsub = null; }
+    this._engine?.destroy?.();
   }
 
   connectedCallback() {
@@ -3346,20 +3455,21 @@ class HaCnMapCard extends HTMLElement {
     // 首帧后再判一次：刚挂上时祖先尺寸可能还没稳定
     Promise.resolve().then(() => this._syncBleed());
     // 挂载后祖先链才就位：若处于选择器/编辑器预览，收敛到静态示意底图（首帧可能按真实分支 fit 过）
+    this._ensureMapConfig();
     if (this._isPreviewCard()) this._applyPreviewState();
+    else if (this._engine && !this._engine._map && this._mapUrl()) {
+      // 节点被 HA 挪动/卸载后重新挂载时，底图实例需要重新初始化
+      this._engine.initMap(this._mapUrl());
+      if (this._hass) this._update();
+    }
   }
 
   /* 布局变了（panel 视图赋值 / 尺寸变化）时重建，并保住当前视野 */
   _syncLayout() {
-    const view = this._engine ? { c: this._engine.center, z: this._engine.zoom } : null;
     this._layout = this._resolveLayout();
     this._isFull = this._layout === LAYOUT.FULL;
+    // _render 内部会先抓旧视野再重建引擎并恢复到同一镜头
     this._render();
-    if (view && this._engine) {
-      this._engine.center = view.c;
-      this._engine.zoom = view.z;
-      this._engine.render();
-    }
     if (this._hass) this._update();
   }
 
@@ -3400,10 +3510,10 @@ class HaCnMapCard extends HTMLElement {
      上限 17 级。人多且挨得近时不会一杆戳到街景级；单独一个实体才允许明显拉近。 */
   _focusZoom(lat, lng, base) {
     const n = 2 ** base;
-    const c = CnTileEngine.project(lat, lng);
+    const c = MapLibreEngine.project(lat, lng);
     let nearest = Infinity;
     (this._lastMarkers || []).forEach((m) => {
-      const p = CnTileEngine.project(m.lat, m.lng);
+      const p = MapLibreEngine.project(m.lat, m.lng);
       const d = Math.hypot((p.x - c.x) * n * 256, (p.y - c.y) * n * 256);
       if (d > 0.5) nearest = Math.min(nearest, d); // 跳过自己（同一坐标）
     });

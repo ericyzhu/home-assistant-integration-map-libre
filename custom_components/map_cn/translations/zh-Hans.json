@@ -1,0 +1,37 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "设置地图 URL",
+        "description": "填写 MapLibre 样式地址（style.json）或 XYZ 瓦片模板（https://example.com/{z}/{x}/{y}.png）。地址保存在本集成配置（config entry）里，卡片从集成读取，不再写入浏览器本地存储。",
+        "data": {
+          "map_url": "地图 URL",
+          "gcj02": "坐标系纠偏（GCJ-02 底图）",
+          "invert_map": "深色模式反色底图（浅色栅格图源）"
+        }
+      }
+    },
+    "error": {
+      "invalid_url": "地址无效：请填写 http(s) 的样式地址（style.json），或包含 {z}/{x}/{y} 的瓦片模板地址。"
+    },
+    "abort": {
+      "single_instance_allowed": "已经配置过地图 URL，请在该集成的「配置」里修改。"
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "修改地图 URL",
+        "description": "修改地图 URL 与坐标选项；改动对所有浏览器共享生效。",
+        "data": {
+          "map_url": "地图 URL",
+          "gcj02": "坐标系纠偏（GCJ-02 底图）",
+          "invert_map": "深色模式反色底图（浅色栅格图源）"
+        }
+      }
+    },
+    "error": {
+      "invalid_url": "地址无效：请填写 http(s) 的样式地址（style.json），或包含 {z}/{x}/{y} 的瓦片模板地址。"
+    }
+  }
+}

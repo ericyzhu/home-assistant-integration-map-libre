@@ -1,7 +1,5 @@
 {
-  "name": "中国地图卡片 (China Map Card)",
-  "filename": "ha-cn-map-card.js",
+  "name": "中国地图（MapLibre）",
   "render_readme": true,
-  "hide_default_branch": true,
-  "homeassistant": "2024.1.0"
+  "homeassistant": "2025.1.0"
 }

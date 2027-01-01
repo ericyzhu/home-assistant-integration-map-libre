@@ -2,10 +2,10 @@
   "name": "ha-map-cn",
   "private": true,
   "type": "module",
-  "description": "Home Assistant 中国地图卡片：高德/天地图底图浏览器直连，免代理，支持人员/设备/区域概览与家的拖动配置",
+  "description": "Home Assistant 集成 + MapLibre 地图卡片：地图 URL 保存在 HA config entry，支持人员/设备/区域概览与家的拖动配置",
   "scripts": {
     "lint": "eslint .",
-    "build": "esbuild src/main.js --bundle --format=esm --charset=utf8 --legal-comments=inline --outfile=ha-cn-map-card.js"
+    "build": "esbuild src/main.js --bundle --format=esm --charset=utf8 --legal-comments=inline --loader:.css=text --outfile=custom_components/map_cn/frontend/ha-cn-map-card.js"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.0",
@@ -13,14 +13,14 @@
     "esbuild": "^0.28.2",
     "globals": "^15.0.0"
   },
-  "version": "2.1.21",
+  "version": "2.3.0",
   "license": "Apache-2.0",
   "author": "RockJesus",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/RockJesus/ha-map-cn.git"
+    "url": "git+https://github.com/ericyzhu/home-assistant-integration-map-cn.git"
   },
-  "homepage": "https://github.com/RockJesus/ha-map-cn#readme",
+  "homepage": "https://github.com/ericyzhu/home-assistant-integration-map-cn#readme",
   "keywords": [
     "home-assistant",
     "hacs",
@@ -28,7 +28,9 @@
     "custom-card",
     "map",
     "china",
-    "amap",
-    "tianditu"
-  ]
+    "maplibre"
+  ],
+  "dependencies": {
+    "maplibre-gl": "^5.24.2"
+  }
 }

@@ -1,6 +1,6 @@
-# 🗺️ ha-map-cn · 中国地图卡片
+# 🗺️ ha-map-cn · 中国地图卡片（MapLibre 集成）
 
-> Home Assistant 里直接能用的国内地图：高德 / 天地图底图，浏览器直连瓦片，不改 HA、不装代理、不需要服务器能翻墙。交互与视觉对齐官方 `hui-map-card`。
+> Home Assistant 自定义集成 + 地图卡片：**MapLibre** 渲染，地图源不再内置——地图 URL 通过 Home Assistant 的**配置流程（config entry）**设置，卡片从集成读取，不再写入浏览器本地存储。交互与视觉对齐官方 `hui-map-card`。
 
 [![HACS Default](https://img.shields.io/badge/HACS-Default-41BDF5.svg)](https://hacs.xyz)
 [![latest](https://img.shields.io/github/v/release/RockJesus/ha-map-cn?display_name=tag)](https://github.com/RockJesus/ha-map-cn/releases/latest)
@@ -16,7 +16,8 @@
 
 ## ✨ 特性
 
-- 🇨🇳 **国内直连底图**：高德街道 / 高德卫星 / 天地图 / 天地图卫星 / OSM，高德自动 GCJ-02 纠偏
+- 🗺️ **MapLibre 底图 + 集成配置地图 URL**：已移除全部内置地图源；地图 URL（MapLibre `style.json` 地址、内联 style JSON 或 XYZ 瓦片模板 `.../{z}/{x}/{y}.png`）在 HA 的**集成配置流程**里填写，保存在 config entry 中，所有浏览器/设备共用
+- 🧭 **坐标系可选纠偏**：底图是 GCJ-02（高德 / 腾讯等国内瓦片）时在集成配置流程里打开「坐标系纠偏」，标记 / 轨迹 / 圈层自动 WGS84 → GCJ-02
 - 📱 **移动端打磨**：底部抽屉（对齐官方 `ha-snap-bottom-sheet`）、双指平滑捏合、长按才允许拖家位置/半径
 - 🧭 **交互对齐官方**：点标记 = 聚焦飞行，再点 = 详情；人 / 设备 / 区域三 Tab 概览、最近活动时间线、GPS 精度圈
 - 🧭 **找车罗盘**：点开人 / 设备详情，罗盘显示直线距离与所在区域，箭头实时指向目标；支持跟随手机指南针朝向、北向朝上两种模式（`self_entity` 可指定罗盘「我」的实体）
@@ -28,9 +29,9 @@
 - 🧲 **取点吸附**：点地图或拖预览针时，指针附近有人/设备就落到它的坐标上，针变绿并换成「已吸附」图标、半径圈转实线、被吸附对象外面多一圈聚光环，表单提示「已吸附到「某某」」（`snap_place: false` 可关，`snap_px` 调吸附半径）
 - ✏️ **卡片内编辑地点**：区域详情里的铅笔图标改名/改图标/改半径（`zone/update`）
 - 🗑 **卡片内删除地点**：区域详情里的垃圾桶图标，确认后删除该 `zone.*`，删前提示区域内是否还有对象（`zone.home` 不提供）
-- 🛰️ **轨迹线**：自动订阅 `history/stream`，悬停显示时间；可选高德实时路况叠加
-- 🎨 **暗色主题**：跟随 HA，自动对瓦片做反相滤镜；卫星影像自动豁免
-- 🪶 **零依赖**：手写轻量瓦片引擎，单文件 ~170 KB，无 Leaflet / MapLibre
+- 🛰️ **轨迹线**：自动订阅 `history/stream`，悬停显示时间
+- 🎨 **暗色主题**：跟随 HA；浅色栅格底图可打开 `invert_map` 用反色滤镜近似暗色
+- 📦 **集成自带前端**：MapLibre GL JS 随卡片打包进 `ha-cn-map-card.js`，集成自动注册静态路径与模块 URL，不需要手动加 Lovelace 资源
 
 ## 📸 截图
 
@@ -38,36 +39,47 @@
 
 ## 🚀 安装
 
-**市场默认收录（推荐）**
+**HACS 自定义仓库（推荐）**
 
-1. 打开**市场** → 浏览 → 搜「**中国地图 / China Map Card**」
-2. 点 **下载**，市场自动注册 Lovelace 资源
-3. 刷新浏览器，在卡片选择器里就能看到「中国地图卡片」
+1. HACS → 右上角 ⋮ → 添加自定义仓库 → 填 `https://github.com/ericyzhu/home-assistant-integration-map-cn`，类别选 **Integration**；
+2. 下载集成「**中国地图（MapLibre）**」并**重启 Home Assistant**；
+3. 设置 → 设备与服务 → 添加集成 → 搜「**中国地图（MapLibre）**」→ 在配置流程里填写**地图 URL**（以及是否开启 GCJ-02 纠偏 / 深色反色）；
+4. 刷新浏览器后，集成会自动把 `ha-cn-map-card.js` 作为前端模块加载，在仪表盘添加卡片时选「中国地图卡片」即可，**不需要手动添加 Lovelace 资源**。
 
-**兜底（添加自定义仓库）**：市场 → 右上角 ⋮ → 添加自定义仓库 → 填 `https://github.com/RockJesus/ha-map-cn`，类别 **Lovelace / Dashboard**。
+> 如果你之前按旧版本把 `/local/ha-cn-map-card.js` 加进过 Lovelace 资源，请删掉那条旧资源，避免重复加载旧卡片。
 
-**手动安装**：把 Release 里的 `ha-cn-map-card.js` 放到 `/config/www/`，设置 → 仪表盘 → 资源里加 `/local/ha-cn-map-card.js`，类型 **JavaScript Module**。
+## 🧭 为什么需要它 / 地图 URL 从哪来
 
-**国内安装失败排障**：若在市场里点下载报错 `missing the hacs.json file` 或 `Installation failed`，一般是 HA 服务器连不上 `raw.githubusercontent.com`——市场读取卡片元数据走该地址，并非仓库缺文件。两种解法：
-1. 在市场设置里把下载数据源/中继切换到中国社区（hasscn）后重试；
-2. 直接走上面的手动安装，用 Release 里的 js，不经过市场。
-
-> 市场 ≥ 2.0 会自动用 `?hacstag=<版本>` 给资源 URL 加缓存戳，升级后不需要手动强刷。
-
-## 🧭 为什么需要它
-
-HA 2026.9 起，官方地图改用 OSMF 矢量瓦片，且**瓦片请求由 HA 服务器发出**。国内服务器的出口访问不到 `vector.openstreetmap.org`，所以官方 `type: map` 卡片在全国范围都是纯色底——手机挂代理也没用，因为请求根本不经过手机。
-
-这个卡片把底图换成**浏览器直连**的国内瓦片服务，绕开服务器出口问题。
+官方 `type: map` 的瓦片请求由 HA 服务器发起，底图样式也固定。本卡片内置 **MapLibre GL JS**，底图完全由**浏览器直连**你提供的地图 URL：
 
 | | 官方 `type: map` | 本卡片 |
 |---|---|---|
-| 底图来源 | OSMF 矢量瓦片 | 高德 / 天地图 |
+| 底图渲染 | MapLibre（官方） | MapLibre（打包在卡片里） |
+| 底图来源 | 固定 OSMF 矢量瓦片 | **你自己的地图 URL**（样式 JSON 或 XYZ 瓦片模板） |
 | 请求发起方 | HA 服务器 | 你的浏览器 |
-| 国内可用 | 否（除非服务器能翻墙） | **是** |
 | 需要改 HA 源码 | — | 否 |
 | 安装方式 | 内置 | 市场 / 手动放一个 js |
-| 标记偏移 | 无 | 高德自动 GCJ-02 纠偏 |
+| 标记偏移 | 无 | 可选 `gcj02` 纠偏 |
+
+**地图 URL 支持两种写法**：
+
+1. **MapLibre 样式地址**：`https://example.com/style.json`（矢量或栅格样式均可，返回标准 MapLibre Style JSON）；也可以直接粘贴一段以 `{` 开头的 style JSON。
+2. **XYZ 栅格瓦片模板**：`https://example.com/{z}/{x}/{y}.png`（必须同时含 `{z}` `{x}` `{y}`），卡片会自动包成一层 raster 样式。
+
+## 🧙 安装后的地图 URL 设置流程（HA 配置流程 / config entry）
+
+卡片**不再内置任何地图源**，也**不再把地图 URL 存进浏览器 localStorage 或卡片 YAML**。地图 URL 保存在 Home Assistant 的**集成配置项（config entry）**里：
+
+1. 安装并重启后，进入 **设置 → 设备与服务 → 添加集成**，搜索并选择「**中国地图（MapLibre）**」；
+2. 在配置流程的「**设置地图 URL**」页面填写地图 URL（MapLibre `style.json` 地址或 `{z}/{x}/{y}` 瓦片模板），按需勾选：
+   - **坐标系纠偏（GCJ-02 底图）**：高德 / 腾讯瓦片等 GCJ-02 底图打开；
+   - **深色模式反色底图**：浅色栅格图源在深色主题下可打开；
+3. 提交后配置写入该集成条目（`.storage/core.config_entries`），所有浏览器/设备共享；
+4. 卡片通过 `map_cn/get_config` WebSocket 命令读取配置并加载地图；配置变更时集成会广播 `map_cn_config_changed`，已打开的卡片自动重新读取。
+
+**修改地图 URL**：设置 → 设备与服务 → 中国地图（MapLibre）→ 点「**配置**」，在选项流程里改动即可（也可点卡片设置抽屉里的「打开集成配置」按钮跳转）。如果样式加载失败，地图顶部会显示错误条，带「修改 URL」（打开集成页面）与「重试」按钮。
+
+> 卡片在未检测到集成时会显示提示面板，说明如何安装/添加集成，不再提供浏览器内输入框。
 
 ---
 
@@ -81,8 +93,8 @@ HA 2026.9 起，官方地图改用 OSMF 矢量瓦片，且**瓦片请求由 HA �
 | 表单区域 | 可设置 |
 |---|---|
 | 标题 | 卡片顶部标题，留空则不显示标题栏 |
-| 底图来源 | 高德 / 高德卫星 / 天地图 / 天地图卫星 / OSM（下拉选择） |
-| 天地图 Key | **仅当选天地图时出现**，自动联动 |
+| 地图 URL | 由 Home Assistant 集成配置流程管理（编辑器中不再提供输入框） |
+| （提示）坐标系 / 反色 | 同样在集成的「配置」流程里修改 |
 | 显示哪些标记 | 自动显示全部 / 显示区域 / 标记聚合 / 标记状态行 / 首次自动缩放 |
 | 指定实体 | 选 domain 过滤 → 下拉选实体 → 点「添加」；已添加的显示为标签可逐个删除。**关掉「自动显示全部」时才出现** |
 | 罗盘原点 | 找车 / 找人罗盘的「我」实体；留空自动取第一个有坐标的人 / 设备，兜底家 |
@@ -100,6 +112,8 @@ type: custom:ha-cn-map-card
 show_all: true
 ```
 
+> 地图 URL、GCJ-02 纠偏、深色反色底图**不在卡片 YAML 里配置**，统一走「中国地图（MapLibre）」集成的配置流程。
+
 完整字段：
 
 ```yaml
@@ -107,8 +121,6 @@ type: custom:ha-cn-map-card
 title: 家人位置               # 可选，显示顶部标题栏
 height: 400                  # 卡片高度（px），默认 360
 
-basemap: amap                # amap(默认高德) | amap-satellite | tianditu | tianditu-satellite | osm | esri；auto 为兼容旧配置的别名，等同 amap
-tianditu_key: ""             # 用天地图时必填
 
 entities:                    # 指定实体；不填则配合 show_all
   - person.me
@@ -136,7 +148,6 @@ default_zoom: 12             # fit_entities: false 时生效
 hours_to_show: 0             # >0 时绘制轨迹线（0=关闭，24=最近24小时）
 track_width: 3               # 轨迹线宽
 track_opacity: 0.85          # 轨迹不透明度
-show_traffic: false          # 高德实时路况叠加（仅 amap 底图）
 
 # —— 外观（v1.0.x 新增）——
 theme_mode: auto             # auto(跟随 HA 主题) | light | dark
@@ -151,7 +162,7 @@ dedupe_trackers: true        # person 已覆盖的 device_tracker 不再单独�
 respect_hidden: true         # 跳过实体注册表里隐藏的实体（hidden_by 非空，v1.1.4）
 ```
 
-> 完整字段以 `setConfig` 默认值为准（[源码](ha-cn-map-card.js)）；抽屉与可视化编辑器改过的选项会存在浏览器本地，优先于 YAML，`persist: false` 可关闭这一行为。
+> 完整字段以 `setConfig` 默认值为准（[源码](src/card.js)）；抽屉与可视化编辑器改过的选项会存在浏览器本地，优先于 YAML，`persist: false` 可关闭这一行为（地图 URL 不在此列，始终来自集成 config entry）。
 
 ### 条件显示（conditions，v1.1.4）
 
@@ -188,21 +199,19 @@ entities:
 
 `source` 写法等价于全局 `geo_location_sources`，但可以只给这一路来源设置 `label_mode` / `name` / `color`。编辑器列表里 source 条目显示为「geo_location 来源：xxx」，可单独移除。
 
-### 底图对比
+### 地图 URL 与坐标系
 
-| basemap | 需要 Key | 最大级别 | 偏移处理 | 说明 |
-|---|---|---|---|---|
-| `amap` | 否 | 18 | 自动 GCJ-02 纠偏 | **默认**：高德矢量，免申请，国内速度最快 |
-| `amap-satellite` | 否 | 18 | 同上 | 高德卫星影像 + 路网标注 |
-| `tianditu` | **是** | 18 | 无需（CGCS2000≈WGS84） | 国家天地图矢量 + 中文注记，合规性最好 |
-| `tianditu-satellite` | **是** | 18 | 无需 | 天地图影像 + 注记 |
-| `osm` | 否 | 19 | 无需 | OpenStreetMap，全球覆盖（手动指定） |
-| `esri` | 否 | 19 | 无需 | Esri World Imagery 全球卫星影像（手动指定） |
-| `auto` | 否 | — | 同高德 | 兼容旧配置的别名，解析等同 `amap` |
+卡片**不再内置任何地图源**（高德 / 天地图 / OSM / Esri / 实时路况等内置底图已全部移除），统一交给 MapLibre 渲染集成 config entry 里配置的 URL：
 
-国内图源在境外取不到瓦片时，会自动回退到同层级 OSM 瓦片，避免整图空白。
+| 写法 | 示例 | 说明 |
+|---|---|---|
+| MapLibre 样式地址 | `https://example.com/style.json` | 标准 MapLibre Style JSON，矢量/栅格皆可 |
+| 内联样式 JSON | `{"version":8,"sources":{...},"layers":[...]}` | 直接粘贴样式 JSON 字符串 |
+| XYZ 瓦片模板 | `https://example.com/{z}/{x}/{y}.png` | 必须是 256px XYZ 栅格瓦片，自动包成 raster 样式 |
 
-天地图 Key 免费申请：<https://console.tianditu.gov.cn/> → 创建应用 → 选「浏览器端」→ 复制 tk。免费额度约 1 万次/天。
+- 底图使用 **GCJ-02** 坐标系（高德 / 腾讯等国内瓦片）时，在集成配置流程里打开「坐标系纠偏」，标记 / 轨迹 / 圈层会自动做 WGS84 → GCJ-02 转换。
+- 其它底图（OSM、天地图、自建矢量样式等）保持关闭即可。
+- 加载失败时地图顶部会出现错误条（提示原因 +「修改 URL」（跳转集成页面）「重试」），方便排查地址或跨域问题。
 
 ---
 
@@ -212,7 +221,7 @@ entities:
 
 - 通过 WebSocket `history/stream` 订阅，数据实时推送，不用反复轮询 REST
 - 每个实体按颜色区分，颜色优先取卡片配置里的 `color`，其次实体属性，最后默认蓝
-- 高德底图下轨迹点自动做 GCJ-02 纠偏，**和标记一样不会偏移**
+- 集成配置开启「坐标系纠偏」时轨迹点自动做 GCJ-02 纠偏，**和标记一样不会偏移**
 - 轨迹超出视口时由 SVG 裁剪，不会画出跨省直线
 - 沿线每 90px 画一个小三角**指示行进方向**，随平移/缩放实时重算，带白色描边不与轨迹线混淆
 - 卡片从仪表盘移除时自动取消订阅，不留后台连接
@@ -283,7 +292,7 @@ entities:
 
 - 半径按当前纬度实时换算成像素，缩放时跟着变
 - 颜色跟随实体配色（`entities[].color` → 属性 `color` → 按域默认色）
-- 高德底图下圆心与该实体标记一起做 GCJ-02 纠偏，不会和标记错位
+- 开启坐标系纠偏时圆心与该实体标记一起做 GCJ-02 纠偏，不会和标记错位
 - `zone.*` 不画；半径小于 2px 或大到超出视口 3 倍时自动跳过
 - 关掉：设置抽屉关「GPS 精度圈」，或 YAML 写 `show_accuracy: false`
 
@@ -305,13 +314,6 @@ entities:
 判定优先级：离线 > 区域名 > 速度 > 电量 > 离家 > 相对时间（`last_updated`，取不到时退回 `last_changed`）。区域类标记（家/公司图标）不显示状态行。
 
 关掉：抽屉里取消「标记显示状态」，或 YAML 写 `show_status: false`。
-
-## 实时路况
-
-`show_traffic: true` 会在高德底图上叠加实时路况瓦片（红黄绿线），或点卡片左上角 🚦 一键开关。
-
-- **仅支持 `amap` / `amap-satellite`**：路况瓦片和底图必须同一坐标系
-- 天地图/OSM 下该按钮无效，避免错位
 
 ## 布局：自动全屏 / 占满仪表盘
 
@@ -381,7 +383,7 @@ fill: true        # 写法一：YAML 强制铺满（最稳）
 不用离开仪表盘，直接在卡片里建新的区域（`zone.*`）：
 
 1. 点工具栏的「添加地点」（定位针 + 加号）按钮，地图进入取点模式（十字光标 + 顶部提示条）
-2. **轻点地图**选位置：图上立刻出现橙色预览针 + 当前半径圈；卡片会把你点到的位置从底图坐标换算回 WGS84 再写入，高德底图下不会偏
+2. **轻点地图**选位置：图上立刻出现橙色预览针 + 当前半径圈；集成开启坐标系纠偏时卡片会把你点到的位置从底图坐标换算回 WGS84 再写入，不会偏
 3. 表单从底部浮出（不挡地图）：填 **名称**（必填，默认给一个不与现有区域重名的「新地点」）、**图标**（`mdi:xxx`，可留空）、**半径**（20–100000 米，默认 100，改完预览圈跟着变）
 4. 对位置不满意有三种改法：**再点地图**重新选点、或**长按橙色预览针直接拖**微调（拖动时坐标实时回显）；已填的名称不会被覆盖
 5. 也可以填 **「地址」**：停手约 0.4 秒自动查（回车或点「查地址坐标」也行）：调高德地理编码落点（返回的 GCJ-02 会自动转 WGS84 存储），名称空着时用格式化地址回填；查出多条会在下面列成候选，点哪条落哪条；没配 Key 会提示去设置里填
@@ -413,7 +415,7 @@ fill: true        # 写法一：YAML 强制铺满（最稳）
 
 ## 卡片内设置抽屉
 
-点卡片左上角 ⚙ 打开右侧抽屉，不用进编辑模式就能改：底图、天地图 Key、实时路况、轨迹时长、显示区域、**标记聚合**、**显示名称**。
+点卡片左上角 ⚙ 打开右侧抽屉，不用进编辑模式就能改：轨迹时长、显示区域、**标记聚合**、**显示名称** 等；地图 URL 一栏只读显示当前集成配置的 URL，旁边有「打开集成配置（修改地图 URL）」按钮跳转到集成页面。
 
 改动即时生效，并**自动保存在浏览器本地**（`localStorage`）——刷新页面、切到别的视图再回来都还在。
 
@@ -430,34 +432,31 @@ fill: true        # 写法一：YAML 强制铺满（最稳）
 
 ## 关于坐标偏移（重要）
 
-HA 里的实体坐标是 **WGS84**。高德底图使用 **GCJ-02**，两者在国内相差 **300~600 米**（北京约 556 米，方向东北）。
+HA 里的实体坐标是 **WGS84**。高德 / 腾讯等国内底图使用 **GCJ-02**，两者在国内相差 **300~600 米**（北京约 556 米，方向东北）。
 
-本卡片在 `basemap: amap*` 时，会自动把标记坐标做 WGS84 → GCJ-02 转换，所以标记会精确落在高德底图的对应建筑上。天地图、OSM、Esri 用 WGS84/CGCS2000，与 WGS84 差异在米级，不需要转换。
+本卡片不再自动猜测底图坐标系：当你的地图 URL 是 GCJ-02 底图时，在集成配置流程里打开「坐标系纠偏」，卡片会把标记、轨迹、精度圈、区域圈坐标做 WGS84 → GCJ-02 转换。OSM、天地图、自建矢量样式通常是 WGS84，保持关闭即可。
 
-> 已实测：天安门 WGS84 (39.9087, 116.3975) 纠偏为 GCJ-02 (39.910103, 116.403744)，偏移 556 米，方向东北——与标准 GCJ-02 特性一致。
+> 参考：天安门 WGS84 (39.9087, 116.3975) 纠偏为 GCJ-02 (39.910103, 116.403744)，偏移 556 米。
 
 ---
 
 ## 隐私
 
-- 底图瓦片请求只带瓦片坐标（`z/x/y`），**不包含任何实体数据**
+- 底图瓦片 / 样式请求只发往你配置的地图 URL 对应的服务，**不包含任何实体数据**
 - 实体位置只在你自己的浏览器里渲染，不会上传到任何第三方
 - 历史轨迹走你自家 HA 的 WebSocket（`history/stream`），不经过外部服务
-- 唯一可选的对外请求是底图瓦片本身；天地图需要 Key，高德/OSM/Esri 不需要
+- 唯一可选的对外请求是底图本身（以及你主动使用的地址查坐标功能）
 
 ## 常见问题
 
 **全新安装后地图一片空白、镜头停在阿姆斯特丹？**
-全新 HAOS 的「我的家」可能仍是出厂默认坐标（阿姆斯特丹），而国内底图在境外没有瓦片。首屏定位优先级：带坐标的人员/设备/地理定位实体（App 上报位置）→ 浏览器当前定位 → 静态「我的家」→ 默认中心；卡片自填坐标优先于区域「我的家」。没有 App 上报位置时，首次打开会先尝试浏览器定位飞到当前位置（仅本次会话视野，不写回 HA「我的家」，被拒绝/超时则回退静态家或默认中心）。家房子标记跟随同一优先级落点：有 App 上报位置或浏览器定位时画在该当前位置，仅两者都没有时才画静态「我的家」；跟随态的房子不可拖拽、不写回 HA 家区域。仍未取得任何位置（无追踪实体、浏览器也未定位成功）时，地图顶部会出现新用户引导条，点「定位到我的位置」按钮即可把家标到当前位置（与设置抽屉内按钮同一入口），可手动关闭本会话不再提示。底图默认高德，`auto` 为兼容旧配置的别名、同样解析为高德；国内图源单张瓦片取不到时会回退同层 OSM 兜底，需要全球图可在设置抽屉手动选 OSM 或 Esri。可在设置抽屉点「定位到我的位置」用浏览器定位写回家区域，或在 HA 设置 → 区域与地点里改正家坐标。
+全新 HAOS 的「我的家」可能仍是出厂默认坐标（阿姆斯特丹），而国内底图在境外没有瓦片。首屏定位优先级：带坐标的人员/设备/地理定位实体（App 上报位置）→ 浏览器当前定位 → 静态「我的家」→ 默认中心；卡片自填坐标优先于区域「我的家」。没有 App 上报位置时，首次打开会先尝试浏览器定位飞到当前位置（仅本次会话视野，不写回 HA「我的家」，被拒绝/超时则回退静态家或默认中心）。家房子标记跟随同一优先级落点：有 App 上报位置或浏览器定位时画在该当前位置，仅两者都没有时才画静态「我的家」；跟随态的房子不可拖拽、不写回 HA 家区域。仍未取得任何位置（无追踪实体、浏览器也未定位成功）时，地图顶部会出现新用户引导条，点「定位到我的位置」按钮即可把家标到当前位置（与设置抽屉内按钮同一入口），可手动关闭本会话不再提示。可在设置抽屉点「定位到我的位置」用浏览器定位写回家区域，或在 HA 设置 → 区域与地点里改正家坐标。
 
 **底图还是不出来？**
-F12 打开开发者工具 → Network，看 `autonavi.com` 或 `tianditu.gov.cn` 的请求。若返回 4xx/被拦截，检查浏览器插件（广告拦截器可能误杀瓦片域名）。
+先看卡片顶部错误条；F12 → Network / Console 看地图 URL 的请求。常见原因：地址写错、样式 JSON 缺 `sources/layers`、瓦片服务不允许跨域（CORS）或拦截了浏览器 UA。点错误条上的「修改 URL」改地址后重试。
 
 **标记位置偏了几百米？**
-说明 `basemap` 是高德但 `needsShift` 没生效，或你自己在实体里存的就是 GCJ-02 坐标（部分国产 GPS 设备直接输出 GCJ-02）。后者请把 `basemap` 改成 `amap` 之外的值，或提 issue。
-
-**天地图返回 418？**
-Key 无效或未开通「浏览器端」类型。到控制台检查应用类型。
+说明底图是 GCJ-02 坐标系但没开纠偏（或反过来给 WGS84 底图开了纠偏）。高德 / 腾讯瓦片在集成配置里打开「坐标系纠偏」，其它底图关掉。
 
 **能显示轨迹吗？**
 能。配置 `hours_to_show: 24`（或抽屉里选轨迹时长）即按 `history/stream` 订阅历史并画折线，详见「轨迹线」章节。
@@ -475,7 +474,7 @@ Key 无效或未开通「浏览器端」类型。到控制台检查应用类型�
 「显示全部」——把视野重新适配到所有标记，拖动/缩放跑偏后一键复位。
 
 **性能和官方比如何？**
-纯 DOM + img 瓦片，无 WebGL；缩放到全球视图（标尺约 2500km 以上）时用一个轻量 Canvas 按正射球面投影渲染可旋转的立体地球，再放大回到平面瓦片。中低端手机反而比官方的 MapLibre 更流畅，但没有矢量缩放平滑度。
+底图与官方一样由 MapLibre 渲染（打包在卡片内，单文件约 1.8 MB）；标记 / 轨迹 / 圈层仍走轻量 DOM 覆盖层，平移缩放时由 MapLibre 的 project() 实时换算像素位置。
 
 ---
 
@@ -484,38 +483,45 @@ Key 无效或未开通「浏览器端」类型。到控制台检查应用类型�
 | 项目 | 取值 |
 |---|---|
 | 卡片类型 | `custom:ha-cn-map-card`（`window.customCards` 注册，带 `preview` 与文档链接） |
-| 资源类型 | **JavaScript Module**（单文件 ESM，无运行时依赖） |
-| 发布产物 | 每个 GitHub Release 附带 `ha-cn-map-card.js` 单文件 asset（UTF-8 无 BOM） |
-| 市场元数据 | `hacs.json`：`name` / `filename` / `render_readme` / `hide_default_branch` / `homeassistant` |
-| 最低 HA | 2024.1（`getGridOptions` 与旧 sections 接口都兼容） |
-| 仓库元数据 | 描述 + topics（`hacs` / `home-assistant` / `lovelace` / `custom-card`），CI 跑 HACS Action 与 ESLint |
+| 资源类型 | **JavaScript Module**（单文件 ESM，已内置 MapLibre GL JS） |
+| 集成 | `custom_components/map_cn/`（config flow + options flow + WebSocket `map_cn/get_config`） |
+| 配置存储 | Home Assistant config entry（`.storage/core.config_entries`），不写浏览器 localStorage / 卡片 YAML |
+| 前端加载 | 集成通过 `frontend.add_extra_js_url` 自动加载 `map_cn_frontend/ha-cn-map-card.js`，卡片构建产物放在 `custom_components/map_cn/frontend/` |
+| 市场元数据 | `hacs.json`：`name` / `render_readme` / `homeassistant`（类别 Integration） |
+| 最低 HA | 2025.1 |
+| 仓库元数据 | 描述 + topics（`hacs` / `home-assistant` / `lovelace` / `custom-card` / `integration`），CI 跑 HACS Action 与 ESLint |
 | 编辑器 | `getConfigElement()` 返回 `ha-cn-map-card-editor`；`getStubConfig()` 提供默认配置 |
 
-> 手工安装只需一个文件：把 release 里的 `ha-cn-map-card.js` 放到 `/config/www/`，资源里加
-> `/local/ha-cn-map-card.js`（类型 JavaScript Module）。市场会自动读取 release asset 并注册资源。
+> 前端 JS 也可以手动作为 Lovelace 资源加载：`/map_cn_frontend/ha-cn-map-card.js`（类型 JavaScript Module），但正常安装集成后会自动加载，无需手动添加。
 
 ## 开发
 
-零构建、零依赖、原生 ES 模块：改完代码直接刷新页面就生效，没有打包步骤。入口 `ha-cn-map-card.js` 只负责注册自定义元素，实现拆在 `src/` 下。
+源码在 `src/` 下，`src/main.js` 是构建入口；依赖 `maplibre-gl`（底图渲染，esbuild 打包进单文件），构建产物是 `custom_components/map_cn/frontend/ha-cn-map-card.js`（提交进仓库）。
 
 要脱离 HA 调样式，给卡片喂一份假数据即可：`card.setConfig({...})` 之后设 `card.hass = { states: {...} }`，标记和区域就会渲染；依赖 `callWS` 的轨迹、历史、实体注册表会自动跳过，不会报错。
 
-构建与检查：`pnpm install` 后，`pnpm lint`（ESLint，零告警是发布门槛）、`pnpm build`（esbuild 把 `src/` 打成发布产物 `ha-cn-map-card.js`，产物要提交进仓库）。
+构建与检查：`pnpm install` 后，`pnpm lint`（ESLint，零告警是发布门槛）、`pnpm build`（esbuild 把 `src/` 与 maplibre-gl 打成 `custom_components/map_cn/frontend/ha-cn-map-card.js`，`--loader:.css=text` 把 MapLibre CSS 内联进 bundle；产物要提交进仓库）。Python 侧改完可跑 `python3 -m py_compile custom_components/map_cn/*.py`。
 
 文件结构：
 
 ```
-ha-cn-map-card.js       # 发布产物：esbuild 打包 src/ 的单文件（提交进仓库）
-src/main.js             # 构建入口：注册卡片与编辑器两个自定义元素
-src/shared.js           # 共享常量与工具（底图源 / GCJ-02 纠偏 / 布局 / 图标 / 本地存储）
-src/engine.js           # 轻量 XYZ 瓦片引擎（投影 / 平移 / 缩放 / 标记 / 聚合 / 轨迹）
-src/card.js             # Lovelace 卡片主类
-src/editor.js           # 可视化编辑器
-hacs.json               # 市场元数据（filename 指向根目录的 js）
-.hacsignore             # 市场下载时排除的文件
-eslint.config.mjs       # ESLint 平面配置
-images/                 # README 截图
-.github/workflows/      # HACS 校验 + ESLint
+custom_components/map_cn/   # HA 集成（HACS 安装这个目录）
+  __init__.py                  # 注册静态路径、自动加载前端模块、WebSocket map_cn/get_config
+  config_flow.py               # 初始配置流程（设置地图 URL）+ options flow（修改地图 URL）
+  const.py                     # 常量与地图 URL 校验
+  manifest.json                # 集成清单
+  translations/                # 中文 / 英文配置流程文案
+  frontend/ha-cn-map-card.js   # 构建产物：esbuild 打包 src/ + MapLibre（提交进仓库）
+src/main.js                    # 构建入口：注册卡片与编辑器两个自定义元素
+src/shared.js                  # 共享常量与工具（地图 URL → MapLibre 样式 / GCJ-02 纠偏 / 布局 / 图标 / 本地存储）
+src/engine.js                  # MapLibreEngine：MapLibre 底图 + DOM 覆盖层（标记 / 聚合 / 轨迹 / 圈层）
+src/card.js                    # Lovelace 卡片主类（通过 hass.callWS 从集成读取地图配置）
+src/editor.js                  # 可视化编辑器
+hacs.json                      # 市场元数据（Integration 类别）
+.hacsignore                    # 市场下载时排除的文件
+eslint.config.mjs              # ESLint 平面配置
+images/                        # README 截图
+.github/workflows/             # HACS 校验 + ESLint
 ```
 
 ---
@@ -531,16 +537,16 @@ images/                 # README 截图
 | v1.0.9 | v1.1.0 |
 | v1.9.9 | v2.0.0 |
 
-一次发布 = 三处同步：`ha-cn-map-card.js` 头部注释与 `console.info` 的版本串、本 README 的版本历史新增一条、同名 git tag + GitHub Release。
+一次发布 = 三处同步：`src/shared.js` 的 `CARD_VERSION` / `src/main.js` 的 `console.info` 版本串 / `custom_components/map_cn/const.py` 与 `manifest.json` 的版本串，本 README 的版本历史新增一条（如有），同名 git tag + GitHub Release。
 
 ---
 
 ## 已知限制
 
-1. **无构建无压缩**：原生 ES 模块（入口 + `src/` 四个模块），未压缩约 160KB。要瘦身可后续接 esbuild 打包
+1. **产物较大**：MapLibre GL JS 随卡片打包，`custom_components/map_cn/frontend/ha-cn-map-card.js` 约 1.8 MB（单文件、自包含，无 CDN 依赖）。
 2. **聚合为屏幕像素贪心算法**：不做层级金字塔，缩放到不同级别时每次重算；实体过千会有明显卡顿（DOM 标记方案的天花板）。
-3. **瓦片无本地缓存**：依赖浏览器 HTTP 缓存。
-4. **高德瓦片非官方 API**：用的是 `webrd0x.is.autonavi.com` 公开瓦片端点，无 SLA 保证。生产环境建议换天地图（有正式 Key 和配额）。
+3. **底图依赖你的地图 URL**：卡片不提供任何默认地图；样式 / 瓦片的可用性、CORS、配额由对应服务决定。
+4. **深色反色是 CSS 滤镜**：集成里的「深色模式反色底图」对浅色栅格底图近似暗色，矢量样式建议直接用自带的暗色 style 或在样式里配色。
 
 ### 后续可做（未排期）
 
