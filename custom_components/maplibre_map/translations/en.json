@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "Set map URL",
-        "description": "MapLibre style URL (style.json) or XYZ raster tile template (https://example.com/{z}/{x}/{y}.png). Stored in this config entry; the Lovelace card reads it from here instead of browser storage.",
+        "description": "MapLibre style URL (style.json) or XYZ raster tile template using {z}/{x}/{y} placeholders. Stored in this config entry; the Lovelace card reads it from here instead of browser storage.",
         "data": {
           "map_url": "Map URL",
           "gcj02": "GCJ-02 coordinate shift (for GCJ-02 basemaps)",
