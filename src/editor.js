@@ -1,4 +1,4 @@
-/* ---- HaCnMapCardEditor：可视化编辑器 ---- */
+/* ---- MapCnCardEditor：可视化编辑器 ---- */
 
 /* ==================================================================
  * 可视化编辑器
@@ -14,7 +14,7 @@ const ENTITY_FILTER = [
   { key: "", label: "全部带坐标实体" },
 ];
 
-class HaCnMapCardEditor extends HTMLElement {
+class MapCnCardEditor extends HTMLElement {
   constructor() {
     super();
     this.attachShadow({ mode: "open" });
@@ -436,4 +436,4 @@ class HaCnMapCardEditor extends HTMLElement {
 }
 
 
-export { HaCnMapCardEditor };
+export { MapCnCardEditor };

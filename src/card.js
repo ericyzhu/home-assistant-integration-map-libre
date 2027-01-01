@@ -1,4 +1,4 @@
-/* ---- HaCnMapCard：Lovelace 卡片主类 ---- */
+/* ---- MapCnCard：Lovelace 卡片主类 ---- */
 
 import {
   GCJ, OFFLINE_STATES, RUNTIME_KEYS, LEGACY_FALSE_RESET_KEYS, storageKey,
@@ -37,7 +37,7 @@ const SNAP_COLOR = "#00a86b";
 const SNAP_HL_ID = "__pick_snap_hl__";
 // 「预览吸附范围」的临时圈（每个可吸附对象一圈）
 const SNAP_PREV_ID = "__snap_preview__";
-class HaCnMapCard extends HTMLElement {
+class MapCnCard extends HTMLElement {
   static getStubConfig() {
     return { show_all: true, show_zones: true, show_zone_radius: true };
   }
@@ -142,7 +142,7 @@ class HaCnMapCard extends HTMLElement {
   }
 
   setConfig(config) {
-    if (!config || typeof config !== "object") throw new Error("ha-cn-map-card: 配置无效");
+    if (!config || typeof config !== "object") throw new Error("map-cn-card: 配置无效");
     this._rawConfig = config;
     // height 是否由用户显式给出：未给时在可拉伸容器（sections/grid/panel）里填 100%，列布局才走兜底高
     this._heightExplicit = config.height !== undefined && config.height !== null && config.height !== "";
@@ -3016,7 +3016,7 @@ class HaCnMapCard extends HTMLElement {
       this._toast(`已添加地点：${name}`);
       Promise.resolve().then(() => { this._update(); this._renderEntityPicker(); });
     } catch (err) {
-      console.warn("[ha-cn-map-card] zone/create failed:", err);
+      console.warn("[map-cn-card] zone/create failed:", err);
       this._setPlaceErr(`创建失败：${err?.message || err}`);
     } finally {
       if (okBtn) { okBtn.disabled = false; okBtn.textContent = "创建"; }
@@ -3247,7 +3247,7 @@ class HaCnMapCard extends HTMLElement {
       Promise.resolve().then(() => this._update());
       return true;
     } catch (err) {
-      console.warn("[ha-cn-map-card] config/core/update failed:", err);
+      console.warn("[map-cn-card] config/core/update failed:", err);
       this._setGeoHint(`${done}（同步到 HA 失败：${err?.message || err}）`);
       Promise.resolve().then(() => this._update());
       return false;
@@ -3844,7 +3844,7 @@ class HaCnMapCard extends HTMLElement {
       }
       out.reverse(); // 最新在前
     }
-    return out.slice(0, HaCnMapCard.ACTIVITY_MAX);
+    return out.slice(0, MapCnCard.ACTIVITY_MAX);
   }
 
   _renderActivity() {
@@ -4505,9 +4505,9 @@ class HaCnMapCard extends HTMLElement {
   }
 
   static async getConfigElement() {
-    return document.createElement("ha-cn-map-card-editor");
+    return document.createElement("map-cn-card-editor");
   }
 }
 
 
-export { HaCnMapCard };
+export { MapCnCard };

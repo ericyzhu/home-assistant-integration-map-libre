@@ -24074,8 +24074,8 @@ var GCJ = /* @__PURE__ */ (() => {
     }
   };
 })();
-var LS_PREFIX = "ha-cn-map-card:";
-var CARD_VERSION = "2.3.0";
+var LS_PREFIX = "map-cn-card:";
+var CARD_VERSION = "1.0.1";
 var ZONE_DEFAULT_ON_VERSION = "2.0.2";
 var OFFLINE_STATES = /* @__PURE__ */ new Set(["unavailable", "unknown"]);
 var RUNTIME_KEYS = [
@@ -25372,7 +25372,7 @@ var DRAFT_COLOR = "#ff9800";
 var SNAP_COLOR = "#00a86b";
 var SNAP_HL_ID = "__pick_snap_hl__";
 var SNAP_PREV_ID = "__snap_preview__";
-var HaCnMapCard = class _HaCnMapCard extends HTMLElement {
+var MapCnCard = class _MapCnCard extends HTMLElement {
   static getStubConfig() {
     return { show_all: true, show_zones: true, show_zone_radius: true };
   }
@@ -25472,7 +25472,7 @@ var HaCnMapCard = class _HaCnMapCard extends HTMLElement {
     return c;
   }
   setConfig(config) {
-    if (!config || typeof config !== "object") throw new Error("ha-cn-map-card: 配置无效");
+    if (!config || typeof config !== "object") throw new Error("map-cn-card: 配置无效");
     this._rawConfig = config;
     this._heightExplicit = config.height !== void 0 && config.height !== null && config.height !== "";
     this._config = {
@@ -28272,7 +28272,7 @@ var HaCnMapCard = class _HaCnMapCard extends HTMLElement {
         this._renderEntityPicker();
       });
     } catch (err) {
-      console.warn("[ha-cn-map-card] zone/create failed:", err);
+      console.warn("[map-cn-card] zone/create failed:", err);
       this._setPlaceErr(`创建失败：${err?.message || err}`);
     } finally {
       if (okBtn) {
@@ -28513,7 +28513,7 @@ var HaCnMapCard = class _HaCnMapCard extends HTMLElement {
       Promise.resolve().then(() => this._update());
       return true;
     } catch (err) {
-      console.warn("[ha-cn-map-card] config/core/update failed:", err);
+      console.warn("[map-cn-card] config/core/update failed:", err);
       this._setGeoHint(`${done}（同步到 HA 失败：${err?.message || err}）`);
       Promise.resolve().then(() => this._update());
       return false;
@@ -29127,7 +29127,7 @@ var HaCnMapCard = class _HaCnMapCard extends HTMLElement {
       }
       out.reverse();
     }
-    return out.slice(0, _HaCnMapCard.ACTIVITY_MAX);
+    return out.slice(0, _MapCnCard.ACTIVITY_MAX);
   }
   _renderActivity() {
     const bodyEl = this.shadowRoot.querySelector("[data-activity]");
@@ -29728,7 +29728,7 @@ var HaCnMapCard = class _HaCnMapCard extends HTMLElement {
     };
   }
   static async getConfigElement() {
-    return document.createElement("ha-cn-map-card-editor");
+    return document.createElement("map-cn-card-editor");
   }
 };
 
@@ -29740,7 +29740,7 @@ var ENTITY_FILTER = [
   { key: "geo_location.", label: "地理定位 geo_location" },
   { key: "", label: "全部带坐标实体" }
 ];
-var HaCnMapCardEditor = class extends HTMLElement {
+var MapCnCardEditor = class extends HTMLElement {
   constructor() {
     super();
     this.attachShadow({ mode: "open" });
@@ -30130,20 +30130,20 @@ var HaCnMapCardEditor = class extends HTMLElement {
 };
 
 // src/main.js
-if (!customElements.get("ha-cn-map-card")) {
-  customElements.define("ha-cn-map-card", HaCnMapCard);
+if (!customElements.get("map-cn-card")) {
+  customElements.define("map-cn-card", MapCnCard);
 }
-if (!customElements.get("ha-cn-map-card-editor")) {
-  customElements.define("ha-cn-map-card-editor", HaCnMapCardEditor);
+if (!customElements.get("map-cn-card-editor")) {
+  customElements.define("map-cn-card-editor", MapCnCardEditor);
 }
 window.customCards = window.customCards || [];
-if (!window.customCards.some((entry) => entry && entry.type === "ha-cn-map-card")) {
+if (!window.customCards.some((entry) => entry && entry.type === "map-cn-card")) {
   window.customCards.push({
-    type: "ha-cn-map-card",
+    type: "map-cn-card",
     name: "中国地图卡片",
     description: "基于 MapLibre 的 HA 地图卡片，地图 URL 可配置",
     preview: true,
     documentationURL: "https://github.com/ericyzhu/home-assistant-integration-map-cn#readme"
   });
 }
-console.info("%c ha-cn-map-card v2.3.0 ", "background:#e53935;color:#fff;padding:2px 4px;border-radius:3px 0 0 3px", "background:#424242;color:#fff;padding:2px 4px;border-radius:0 3px 3px 0");
+console.info("%c map-cn-card v1.0.1 ", "background:#e53935;color:#fff;padding:2px 4px;border-radius:3px 0 0 3px", "background:#424242;color:#fff;padding:2px 4px;border-radius:0 3px 3px 0");

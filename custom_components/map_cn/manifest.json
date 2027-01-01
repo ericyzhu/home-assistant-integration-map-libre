@@ -1,13 +1,19 @@
 {
   "domain": "map_cn",
   "name": "中国地图",
-  "codeowners": ["@RockJesus","@ericyzhu"],
+  "codeowners": [
+    "@RockJesus",
+    "@ericyzhu"
+  ],
   "config_flow": true,
-  "dependencies": ["http", "frontend"],
+  "dependencies": [
+    "http",
+    "frontend"
+  ],
   "documentation": "https://github.com/ericyzhu/home-assistant-integration-map-cn",
   "issue_tracker": "https://github.com/ericyzhu/home-assistant-integration-map-cn/issues",
   "integration_type": "service",
   "iot_class": "local_push",
   "requirements": [],
-  "version": "1.0.0"
+  "version": "1.0.1"
 }
