@@ -24075,7 +24075,7 @@ var GCJ = /* @__PURE__ */ (() => {
   };
 })();
 var LS_PREFIX = "maplibre-map-card:";
-var CARD_VERSION = "1.2.0";
+var CARD_VERSION = "1.2.1";
 var ZONE_DEFAULT_ON_VERSION = "2.0.2";
 var OFFLINE_STATES = /* @__PURE__ */ new Set(["unavailable", "unknown"]);
 var RUNTIME_KEYS = [
@@ -30195,4 +30195,4 @@ if (!window.customCards.some((entry) => entry && entry.type === "maplibre-map-ca
     documentationURL: "https://github.com/ericyzhu/home-assistant-integration-map-libre#readme"
   });
 }
-console.info("%c maplibre-map-card v1.2.0 ", "background:#e53935;color:#fff;padding:2px 4px;border-radius:3px 0 0 3px", "background:#424242;color:#fff;padding:2px 4px;border-radius:0 3px 3px 0");
+console.info("%c maplibre-map-card v1.2.1 ", "background:#e53935;color:#fff;padding:2px 4px;border-radius:3px 0 0 3px", "background:#424242;color:#fff;padding:2px 4px;border-radius:0 3px 3px 0");

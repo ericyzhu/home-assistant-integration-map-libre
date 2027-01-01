@@ -5,8 +5,8 @@ import json
 import re
 
 DOMAIN = "maplibre_map"
-NAME = "MapLibre"
-VERSION = "1.2.0"
+NAME = "MapLibre Map"
+VERSION = "1.2.1"
 
 CONF_MAP_URL = "map_url"
 CONF_GCJ02 = "gcj02"
